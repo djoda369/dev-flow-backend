@@ -1,0 +1,76 @@
+import { OmitType, PickType } from '@nestjs/swagger';
+import { Exclude, Expose, Type } from 'class-transformer';
+import { IsEnum, IsOptional, IsString, ValidateNested } from 'class-validator';
+
+import { Roles, User } from 'api/models/user.model';
+
+import { FilterMeta } from './filter.types';
+
+//* Create User
+export class CreateUserBody extends OmitType(User, ['__v', '_id']) {
+  @Expose()
+  @IsString()
+  public password: string;
+}
+//* Update User
+export class PutUserStatus extends PickType(User, ['active']) {
+  @Exclude()
+  @IsOptional()
+  protected _: null;
+}
+
+export class UpdateUserBody extends PickType(User, [
+  'name',
+  'role',
+  'active',
+  'profileImage',
+]) {
+  @IsEnum(Roles)
+  public role: Roles;
+}
+
+export class PutMeBody extends PickType(User, ['name', 'profileImage']) {
+  @Exclude()
+  @IsOptional()
+  protected _: null;
+}
+
+export class SetUserPasswordBody {
+  @IsString()
+  public password: string;
+}
+
+export class PostForgotPassword {
+  @IsString()
+  public email: string;
+}
+
+//* User Login
+export class LoginUserBody {
+  @IsString()
+  email: string;
+
+  @IsString()
+  password: string;
+}
+
+export class LoginUserResponse {
+  @IsString()
+  token: string;
+}
+
+//* Filter User
+export class FilterSingleUserResponse {
+  @ValidateNested()
+  @Type(() => User)
+  data: User;
+}
+
+export class FilterUserResponse {
+  @ValidateNested({ each: true })
+  @Type(() => User)
+  data: User[];
+
+  @ValidateNested()
+  meta: FilterMeta;
+}
