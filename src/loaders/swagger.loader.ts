@@ -12,7 +12,7 @@ import { routingControllersToSpec } from 'routing-controllers-openapi';
 import { env } from 'env';
 import { findDeep } from 'utils/findDeep';
 
-export const SUB_SWAGGER_KEYS = ['/mobile', '/web'];
+export const SUB_SWAGGER_KEYS = [''];
 export const swaggerLoader: MicroframeworkLoader = (
   settings: MicroframeworkSettings | undefined,
 ) => {

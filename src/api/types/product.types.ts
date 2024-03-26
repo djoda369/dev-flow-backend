@@ -8,45 +8,28 @@ import {
   ValidateNested,
 } from 'class-validator';
 
-import {
-  ChallengeTypeForPopulate,
-  Experience,
-} from 'api/models/experience.model';
-import { Rule } from 'api/models/rules.models';
+import { Category } from 'api/models/category.model';
+import { Product } from 'api/models/product.model';
 import { Document } from 'api/types/document.types';
 
 import { FilterMeta } from './filter.types';
 
 // create
-export class CreateExperienceBody extends OmitType(Experience, [
-  '__v',
-  '_id',
-  'experienceDate',
-]) {
-  @Expose()
-  @IsDateString()
-  public experienceDate: string;
-
-  @IsMongoId({ each: true })
-  public rules: Ref<Rule>[];
+export class CreateProductBody extends OmitType(Product, ['__v', '_id']) {
+  @IsMongoId()
+  public category: Ref<Category>;
 }
 
 // find
 export class ChallengeTypeForPopulatePopulated extends OmitType(
-  ChallengeTypeForPopulate,
-  ['challenge'],
+  Product,
+  'product',
 ) {
-  @ValidateNested()
   @Type(() => Document)
   public challenge: Document;
 }
 
-export class ExperienceType extends OmitType(Experience, [
-  '__v',
-  'rules',
-  'experienceDate',
-  'challenges',
-]) {
+export class ProductType extends OmitType(Product, ['__v']) {
   @Expose()
   @IsDateString()
   public experienceDate: string;
