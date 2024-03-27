@@ -5,12 +5,6 @@ import { Container } from 'typedi';
 
 import { Document } from 'api/types/document.types';
 
-export enum Roles {
-  ADMIN = 'admin',
-  USER = 'user',
-}
-export type RoleType = `${Roles}`;
-
 export class Category extends Document {
   @Expose()
   @IsString()
@@ -35,7 +29,6 @@ export class Category extends Document {
   })
   public vrsta: string;
 }
-
 export const CategoryModel = getModelForClass(Category, {
   schemaOptions: { timestamps: true },
 });

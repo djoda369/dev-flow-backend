@@ -1,12 +1,6 @@
 import { getModelForClass, prop } from '@typegoose/typegoose';
 import { Expose } from 'class-transformer';
-import {
-  IsBoolean,
-  IsDate,
-  IsEnum,
-  IsOptional,
-  IsString,
-} from 'class-validator';
+import { IsDate, IsEnum, IsOptional, IsString } from 'class-validator';
 import { Container } from 'typedi';
 
 import { Document } from 'api/types/document.types';
@@ -49,12 +43,6 @@ export class User extends Document {
     enum: Roles,
   })
   public role: Roles;
-
-  @Expose()
-  @IsBoolean()
-  @IsOptional()
-  @prop({ type: Boolean })
-  public active: boolean;
 
   @Expose()
   @IsDate()

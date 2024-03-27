@@ -1,16 +1,10 @@
 import { OmitType } from '@nestjs/swagger';
 import { Ref } from '@typegoose/typegoose';
-import { Expose, Type } from 'class-transformer';
-import {
-  IsBoolean,
-  IsDateString,
-  IsMongoId,
-  ValidateNested,
-} from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsMongoId, ValidateNested } from 'class-validator';
 
 import { Category } from 'api/models/category.model';
 import { Product } from 'api/models/product.model';
-import { Document } from 'api/types/document.types';
 
 import { FilterMeta } from './filter.types';
 
@@ -21,73 +15,48 @@ export class CreateProductBody extends OmitType(Product, ['__v', '_id']) {
 }
 
 // find
-export class ChallengeTypeForPopulatePopulated extends OmitType(
-  Product,
-  'product',
-) {
-  @Type(() => Document)
-  public challenge: Document;
+// export class ChallengeTypeForPopulatePopulated extends OmitType(Product, [
+//   '__v',
+// ]) {
+//   @Type(() => Document)
+//   public challenge: Document;
+// }
+
+export class ProductType extends OmitType(Product, ['__v', 'category']) {
+  @ValidateNested()
+  @Type(() => Category)
+  category: Category;
 }
 
-export class ProductType extends OmitType(Product, ['__v']) {
-  @Expose()
-  @IsDateString()
-  public experienceDate: string;
-
-  @ValidateNested({ each: true })
-  @Type(() => Rule)
-  public rules: Rule[];
-
-  @ValidateNested({ each: true })
-  @Type(() => ChallengeTypeForPopulatePopulated)
-  public challenges: ChallengeTypeForPopulatePopulated[];
-}
-
-export class ExperienceTypeWithRules extends OmitType(Experience, [
-  '__v',
-  'rules',
-]) {
-  @ValidateNested({ each: true })
-  @Type(() => Rule)
-  public rules: Rule[];
-}
 // update
-export class UpdateExperienceBody extends OmitType(Experience, [
-  '__v',
-  '_id',
-  'experienceDate',
-]) {
-  @Expose()
-  @IsDateString()
-  public experienceDate: string;
-
-  @IsMongoId({ each: true })
-  public rules: Ref<Rule>[];
+export class UpdateProductBody extends OmitType(Product, ['__v', '_id']) {
+  @IsMongoId()
+  public category: Ref<Category>;
 }
 
-export class UpdateExperiencePublishedStatus {
-  @IsBoolean()
-  public published: boolean;
-}
+// export class UpdateProductPublishedStatus {
+//   @IsBoolean()
+//   public published: boolean;
+// }
 
 //Filter
-export class FilterExperienceResponse {
+export class FilterProductResponse {
   @ValidateNested({ each: true })
-  @Type(() => ExperienceType)
-  data: ExperienceType[];
+  @Type(() => ProductType)
+  data: ProductType[];
 
   @ValidateNested()
   meta: FilterMeta;
 }
 
-export class FilterExperienceResponseList {
+export class FilterProductResponseList {
   @ValidateNested({ each: true })
-  @Type(() => ExperienceType)
-  data: ExperienceType[];
+  @Type(() => ProductType)
+  data: ProductType[];
 }
 
-export class FilterSingleExperienceResponse {
+export class FilterSingleProductResponse {
   @ValidateNested()
-  @Type(() => ExperienceType)
-  data: ExperienceType;
+  @Type(() => ProductType)
+  data: ProductType;
 }

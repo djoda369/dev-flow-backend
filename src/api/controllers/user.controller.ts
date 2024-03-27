@@ -25,7 +25,7 @@ import {
   LoginUserBody,
   LoginUserResponse,
   // PostForgotPassword,
-  PutUserStatus,
+  // PutUserStatus,
   // SetUserPasswordBody,
   UpdateUserBody,
 } from 'api/types/user.types';
@@ -40,7 +40,9 @@ export class UserController {
   public async createUser(@Body() body: CreateUserBody) {
     const { name, email, password, role, profileImage } = body;
     const checkUser = await this.userService.findOne({ filter: { email } });
+    console.log(body);
     if (checkUser) throw new Error('User with email already exists');
+
     const hashedPassword = await bcrypt.hash(password, 12);
     await this.userService.create({
       name,
@@ -99,11 +101,11 @@ export class UserController {
     @Param('id') id: Ref<User>,
     @Body() body: UpdateUserBody,
   ) {
-    const { name, active, role, profileImage } = body;
+    const { name, role, profileImage } = body;
     const user = await this.userService.updateOneById(id, {
       name,
       role,
-      active,
+
       profileImage,
     });
 
@@ -146,21 +148,6 @@ export class UserController {
     return {
       token,
     };
-  }
-
-  @Put('/status/:id')
-  @ResponseSchema(null)
-  public async putUserStatus(
-    @Body() body: PutUserStatus,
-    @Param('id') id: Ref<User>,
-  ) {
-    const { active } = body;
-
-    await this.userService.updateOneById(id, {
-      active,
-    });
-
-    return { message: 'User updated successfully' };
   }
 
   // @Post('/forgot-password')

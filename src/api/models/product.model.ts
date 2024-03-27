@@ -46,10 +46,10 @@ export class Product extends Document {
   public slug: string;
 
   @Expose()
-  @IsMongoId({})
+  @IsMongoId()
   @Transform(transformMongoId)
-  @prop({ type: () => SchemaTypes.ObjectId, ref: 'Categories', required: true })
-  public experience: Ref<Category>;
+  @prop({ type: () => SchemaTypes.ObjectId, ref: 'Category', required: true })
+  public category: Ref<Category>;
 
   @Expose()
   @IsString()
