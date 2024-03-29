@@ -9,6 +9,8 @@ export class ProductService extends CRUD<Product> {
     @Inject(Product.name)
     productModel: Model<Product>,
   ) {
-    super(Product, productModel);
+    super(Product, productModel, {
+      searchFields: ['name'],
+    });
   }
 }
