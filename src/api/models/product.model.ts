@@ -6,7 +6,6 @@ import {
   IsEnum,
   IsMongoId,
   IsNumber,
-  IsOptional,
   IsString,
 } from 'class-validator';
 import { SchemaTypes } from 'mongoose';
@@ -25,7 +24,6 @@ export enum Gender {
 
 export class Product extends Document {
   @Expose()
-  @IsOptional()
   @IsString()
   @prop({ type: String })
   public name: string;

@@ -1,0 +1,91 @@
+import { Ref, getModelForClass, prop } from '@typegoose/typegoose';
+import { Expose } from 'class-transformer';
+import {
+  IsBoolean,
+  IsDate,
+  // IsEnum,
+  IsMongoId,
+  IsNumber,
+  IsOptional,
+  IsString,
+} from 'class-validator';
+// import { SchemaTypes } from 'mongoose';
+import { Container } from 'typedi';
+
+import { Document } from 'api/types/document.types';
+
+import { Product } from './product.model';
+
+export class Order extends Document {
+  @Expose()
+  @IsString()
+  @prop({ type: String, required: true })
+  public FirstName: string;
+  @Expose()
+  @IsString()
+  @prop({ type: String, required: true })
+  public LastName: string;
+  @Expose()
+  @IsString()
+  @prop({ type: String, required: true })
+  public Email: string;
+
+  @Expose()
+  @IsString()
+  @prop({ type: String, required: true })
+  public Phone: string;
+
+  @Expose()
+  @IsString()
+  @prop({ type: String, required: true })
+  public City: string;
+
+  @Expose()
+  @IsNumber()
+  @prop({ type: Number, required: true })
+  public PostalCode: number;
+
+  @Expose()
+  @IsString()
+  @prop({ type: String, required: true })
+  public Street: string;
+
+  @Expose()
+  @IsNumber()
+  @prop({ type: Number, required: true })
+  public StreetNumber: number;
+
+  @Expose()
+  @IsOptional()
+  @IsNumber()
+  @prop({ type: Number })
+  public Floor?: number;
+
+  @Expose()
+  @IsOptional()
+  @IsNumber()
+  @prop({ type: Number })
+  public ApartmentNumber?: number;
+
+  @Expose()
+  @IsDate()
+  @IsOptional()
+  @prop({ type: Date, default: new Date() })
+  public date: Date;
+
+  @Expose()
+  @IsMongoId()
+  @prop({ type: () => String, ref: 'Product', required: true })
+  public product: Ref<Product>;
+
+  @Expose()
+  @IsBoolean()
+  @IsOptional()
+  @prop({ type: Boolean, default: false })
+  public completed: boolean;
+}
+
+export const OrderModel = getModelForClass(Order, {
+  schemaOptions: { timestamps: true },
+});
+Container.set(Order.name, OrderModel);
