@@ -1,8 +1,8 @@
 import { Ref, getModelForClass, prop } from '@typegoose/typegoose';
 import { Expose } from 'class-transformer';
 import {
-  IsBoolean,
   IsDate,
+  IsEnum,
   // IsEnum,
   IsMongoId,
   IsNumber,
@@ -15,6 +15,12 @@ import { Container } from 'typedi';
 import { Document } from 'api/types/document.types';
 
 import { Product } from './product.model';
+
+export enum OrderStatus {
+  RECIVED = 'recived',
+  SENT = 'sent',
+  DELIVERED = 'delivered',
+}
 
 export class Order extends Document {
   @Expose()
@@ -79,10 +85,14 @@ export class Order extends Document {
   public product: Ref<Product>;
 
   @Expose()
-  @IsBoolean()
+  @IsEnum(OrderStatus)
   @IsOptional()
-  @prop({ type: Boolean, default: false })
-  public completed: boolean;
+  @prop({
+    type: String,
+    enum: OrderStatus,
+    default: OrderStatus.RECIVED,
+  })
+  public completed: OrderStatus;
 }
 
 export const OrderModel = getModelForClass(Order, {

@@ -10,7 +10,14 @@ export class OrderService extends CRUD<Order> {
     productModel: Model<Order>,
   ) {
     super(Order, productModel, {
-      searchFields: ['FirstName', 'LastName', 'Email', 'City', 'Street'],
+      searchFields: [
+        'FirstName',
+        'LastName',
+        'Email',
+        'City',
+        'Street',
+        'completed',
+      ],
     });
   }
 }
