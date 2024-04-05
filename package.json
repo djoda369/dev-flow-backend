@@ -6,7 +6,7 @@
   "scripts": {
     "prepare": "npx husky install",
     "start:dev": "ts-node ./src/app.ts",
-    "start": "tsc",
+    "start": "node -r ts-node/register/transpile-only -r tsconfig-paths/register dist/app.js",
     "serve": "nodemon ./src/app.ts",
     "serve:prod": "NODE_ENV=production npm run serve",
     "build": "tsc",
