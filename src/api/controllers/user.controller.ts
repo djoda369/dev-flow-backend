@@ -16,6 +16,7 @@ import {
 import { OpenAPI, ResponseSchema } from 'routing-controllers-openapi';
 
 import { Roles, User } from 'api/models/user.model';
+import { MailSerivce } from 'api/services/mail.service';
 import { UserService } from 'api/services/user.service';
 import { FilterQueryParams } from 'api/types/filter.types';
 import {
@@ -24,7 +25,7 @@ import {
   FilterUserResponse,
   LoginUserBody,
   LoginUserResponse,
-  // PostForgotPassword,
+  PostForgotPassword,
   // PutUserStatus,
   // SetUserPasswordBody,
   UpdateUserBody,
@@ -32,7 +33,10 @@ import {
 
 @JsonController('/user')
 export class UserController {
-  constructor(private userService: UserService) {}
+  constructor(
+    private userService: UserService,
+    private mailService: MailSerivce,
+  ) {}
 
   @OpenAPI({ security: [{ bearerAuth: [] }] })
   @Authorized(Roles.ADMIN)
@@ -122,22 +126,6 @@ export class UserController {
     return { message: 'User deleted successfully' };
   }
 
-  // @Put('/set-password/:id')
-  // @ResponseSchema(FilterSingleUserResponse)
-  // public async setUserPassword(
-  //   @Param('id') id: Ref<User>,
-  //   @Body() body: SetUserPasswordBody,
-  // ) {
-  //   const { password } = body;
-  //   const hashedPassword = await bcrypt.hash(password, 12);
-  //   await this.userService.updateOneById(id, {
-  //     password: hashedPassword,
-  //     active: true,
-  //   });
-
-  //   return { message: 'Password set successfully' };
-  // }
-
   @Post('/login')
   @ResponseSchema(LoginUserResponse)
   public async login(@Body() body: LoginUserBody) {
@@ -150,14 +138,14 @@ export class UserController {
     };
   }
 
-  // @Post('/forgot-password')
-  // @ResponseSchema(null)
-  // public async postForgotPassword(@Body() body: PostForgotPassword) {
-  //   const { email } = body;
-  //   const user = await this.userService.findOne({ filter: { email } });
-  //   if (!user) throw new Error('User with email does not exists');
-  //   await this.mailService.sendForgotPasswordEmail(email, user._id);
+  @Post('/forgot-password')
+  @ResponseSchema(null)
+  public async postForgotPassword(@Body() body: PostForgotPassword) {
+    const { email } = body;
+    const user = await this.userService.findOne({ filter: { email } });
+    if (!user) throw new Error('User with email does not exists');
+    await this.mailService.sendForgotPasswordEmail(email, user._id);
 
-  //   return {};
-  // }
+    return {};
+  }
 }

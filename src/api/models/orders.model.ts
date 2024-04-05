@@ -22,6 +22,11 @@ export enum OrderStatus {
   DELIVERED = 'delivered',
 }
 
+export enum PaymentType {
+  CARD = 'card',
+  CASH = 'cash',
+}
+
 export class Order extends Document {
   @Expose()
   @IsString()
@@ -93,6 +98,14 @@ export class Order extends Document {
     default: OrderStatus.RECIVED,
   })
   public completed: OrderStatus;
+
+  @Expose()
+  @IsEnum(PaymentType)
+  @prop({
+    type: String,
+    enum: PaymentType,
+  })
+  public paymentType: PaymentType;
 }
 
 export const OrderModel = getModelForClass(Order, {

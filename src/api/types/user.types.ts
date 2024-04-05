@@ -12,17 +12,10 @@ export class CreateUserBody extends OmitType(User, ['__v', '_id']) {
   @IsString()
   public password: string;
 }
-//* Update User
-export class PutUserStatus extends PickType(User, ['active']) {
-  @Exclude()
-  @IsOptional()
-  protected _: null;
-}
 
 export class UpdateUserBody extends PickType(User, [
   'name',
   'role',
-  'active',
   'profileImage',
 ]) {
   @IsEnum(Roles)
@@ -33,11 +26,6 @@ export class PutMeBody extends PickType(User, ['name', 'profileImage']) {
   @Exclude()
   @IsOptional()
   protected _: null;
-}
-
-export class SetUserPasswordBody {
-  @IsString()
-  public password: string;
 }
 
 export class PostForgotPassword {
