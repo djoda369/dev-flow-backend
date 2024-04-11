@@ -44,7 +44,7 @@ export class UserController {
   public async createUser(@Body() body: CreateUserBody) {
     const { name, email, password, role, profileImage } = body;
     const checkUser = await this.userService.findOne({ filter: { email } });
-    console.log(body);
+
     if (checkUser) throw new Error('User with email already exists');
 
     const hashedPassword = await bcrypt.hash(password, 12);

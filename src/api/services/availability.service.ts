@@ -10,7 +10,7 @@ export class AvailabilityService extends CRUD<Availability> {
     productModel: Model<Availability>,
   ) {
     super(Availability, productModel, {
-      searchFields: ['FirstName', 'LastName', 'Email'],
+      searchFields: ['FirstName', 'LastName', 'Email', 'date'],
     });
   }
 }

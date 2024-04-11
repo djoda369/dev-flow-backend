@@ -37,8 +37,6 @@ export const expressLoader: MicroframeworkLoader = (
       currentUserChecker: currentUserChecker(),
     });
 
-    console.log(expressApp);
-
     // Run application to listen on given port
     if (!env.isTest) {
       const server = expressApp.listen(env.app.port);

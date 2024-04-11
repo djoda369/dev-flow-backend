@@ -94,6 +94,15 @@ export async function modelFilter<T, V>({
         case 'nin':
           find[key] = { ...(find[key] ?? {}), $nin: parsedValue };
           break;
+        case 'eq/ls':
+          // eslint-disable-next-line no-case-declarations
+          const [startValue, endValue] = parsedValue.split('/');
+          find[key] = {
+            ...(find[key] ?? {}),
+            $gt: startValue,
+            $lt: endValue,
+          };
+          break;
         default:
           break;
       }
