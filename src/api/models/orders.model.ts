@@ -90,6 +90,12 @@ export class Order extends Document {
   public product: Ref<Product>;
 
   @Expose()
+  @IsOptional()
+  @IsString()
+  @prop({ type: String })
+  public comments: string;
+
+  @Expose()
   @IsEnum(OrderStatus)
   @IsOptional()
   @prop({
