@@ -47,7 +47,7 @@ export class ProductController {
   }
 
   @OpenAPI({ security: [{ bearerAuth: [] }] })
-  @Authorized(Roles.ADMIN)
+  // @Authorized(Roles.ADMIN)
   @Get('/')
   @ResponseSchema(FilterProductResponse)
   public async getProducts(

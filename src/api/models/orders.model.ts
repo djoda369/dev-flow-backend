@@ -112,6 +112,31 @@ export class Order extends Document {
     enum: PaymentType,
   })
   public paymentType: PaymentType;
+
+  @Expose()
+  @IsNumber()
+  @prop({
+    type: Number,
+  })
+  public lynxGirth: number;
+  @Expose()
+  @IsNumber()
+  @prop({
+    type: Number,
+  })
+  public toeCircumference: number;
+  @Expose()
+  @IsNumber()
+  @prop({
+    type: Number,
+  })
+  public footLength: number;
+  @Expose()
+  @IsNumber()
+  @prop({
+    type: Number,
+  })
+  public size: number;
 }
 
 export const OrderModel = getModelForClass(Order, {
