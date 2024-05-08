@@ -47,7 +47,6 @@ export class ProductController {
   }
 
   @OpenAPI({ security: [{ bearerAuth: [] }] })
-  // @Authorized(Roles.ADMIN)
   @Get('/')
   @ResponseSchema(FilterProductResponse)
   public async getProducts(
@@ -71,7 +70,7 @@ export class ProductController {
   }
 
   @OpenAPI({ security: [{ bearerAuth: [] }] })
-  @Authorized(Roles.ADMIN)
+  // @Authorized(Roles.ADMIN)
   @Get('/:id')
   @ResponseSchema(FilterSingleProductResponse)
   public async getSingleproduct(@Param('id') id: Ref<Product>) {

@@ -12,7 +12,6 @@ export class CategoryController {
   constructor(private categoryService: CategoryService) {}
 
   @OpenAPI({ security: [{ bearerAuth: [] }] })
-  // @Authorized(Roles.ADMIN)
   @Get('/')
   @ResponseSchema(FilterProductResponse)
   public async getProducts(
