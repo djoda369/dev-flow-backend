@@ -52,6 +52,9 @@ export class AvailabilityController {
       });
     } else {
       console.log('else');
+      await this.availabilityService.create({
+        ...body,
+      });
     }
 
     return { message: `Availability created successfully` };

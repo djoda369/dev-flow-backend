@@ -1,5 +1,5 @@
 import { Ref, getModelForClass, prop } from '@typegoose/typegoose';
-import { Expose } from 'class-transformer';
+import { Expose, Transform, Type } from 'class-transformer';
 import {
   IsDate,
   IsEnum,
@@ -8,11 +8,13 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  ValidateNested,
 } from 'class-validator';
-// import { SchemaTypes } from 'mongoose';
+import { SchemaTypes } from 'mongoose';
 import { Container } from 'typedi';
 
 import { Document } from 'api/types/document.types';
+import { transformMongoId } from 'utils/class-transformers/transformMongoId';
 
 import { Product } from './product.model';
 
@@ -27,15 +29,50 @@ export enum PaymentType {
   CASH = 'cash',
 }
 
+export class ProductWithMesurments {
+  @Expose()
+  @IsNumber()
+  @prop({
+    type: Number,
+  })
+  public lynxGirth: number;
+  @Expose()
+  @IsNumber()
+  @prop({
+    type: Number,
+  })
+  public toeCircumference: number;
+  @Expose()
+  @IsNumber()
+  @prop({
+    type: Number,
+  })
+  public footLength: number;
+  @Expose()
+  @IsNumber()
+  @prop({
+    type: Number,
+  })
+  public size: number;
+
+  @Expose()
+  @IsMongoId()
+  @Transform(transformMongoId)
+  @prop({ type: () => SchemaTypes.ObjectId, ref: 'Product', required: true })
+  public product: Ref<Product>;
+}
+
 export class Order extends Document {
   @Expose()
   @IsString()
   @prop({ type: String, required: true })
   public FirstName: string;
+
   @Expose()
   @IsString()
   @prop({ type: String, required: true })
   public LastName: string;
+
   @Expose()
   @IsString()
   @prop({ type: String, required: true })
@@ -85,11 +122,6 @@ export class Order extends Document {
   public date: Date;
 
   @Expose()
-  @IsMongoId()
-  @prop({ type: () => String, ref: 'Product', required: true })
-  public product: Ref<Product>;
-
-  @Expose()
   @IsOptional()
   @IsString()
   @prop({ type: String })
@@ -106,37 +138,19 @@ export class Order extends Document {
   public completed: OrderStatus;
 
   @Expose()
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => ProductWithMesurments)
+  @prop({ type: [ProductWithMesurments], _id: false })
+  productWithMesurments: ProductWithMesurments[];
+
+  @Expose()
   @IsEnum(PaymentType)
   @prop({
     type: String,
     enum: PaymentType,
   })
   public paymentType: PaymentType;
-
-  @Expose()
-  @IsNumber()
-  @prop({
-    type: Number,
-  })
-  public lynxGirth: number;
-  @Expose()
-  @IsNumber()
-  @prop({
-    type: Number,
-  })
-  public toeCircumference: number;
-  @Expose()
-  @IsNumber()
-  @prop({
-    type: Number,
-  })
-  public footLength: number;
-  @Expose()
-  @IsNumber()
-  @prop({
-    type: Number,
-  })
-  public size: number;
 }
 
 export const OrderModel = getModelForClass(Order, {

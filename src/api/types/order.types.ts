@@ -1,7 +1,6 @@
 import { OmitType, PickType } from '@nestjs/swagger';
-import { Ref } from '@typegoose/typegoose';
-import { Exclude, Type } from 'class-transformer';
-import { IsMongoId, IsOptional, ValidateNested } from 'class-validator';
+import { Exclude, Expose, Type } from 'class-transformer';
+import { IsNumber, IsOptional, ValidateNested } from 'class-validator';
 
 import { Order } from 'api/models/orders.model';
 import { Product } from 'api/models/product.model';
@@ -10,20 +9,44 @@ import { FilterMeta } from './filter.types';
 
 // create
 export class CreateOrderBody extends OmitType(Order, ['__v', '_id']) {
-  @IsMongoId()
-  public product: Ref<Product>;
+  @Exclude()
+  @IsOptional()
+  protected _: null;
 }
 
-export class OrderType extends OmitType(Order, ['__v', 'product']) {
+export class ProductWithMesurmentsType {
+  @IsNumber()
+  public lynxGirth: number;
+
+  @IsNumber()
+  public toeCircumference: number;
+
+  @IsNumber()
+  public footLength: number;
+
+  @IsNumber()
+  public size: number;
+
   @ValidateNested()
   @Type(() => Product)
-  product: Product;
+  public product: Product;
+}
+
+export class OrderType extends OmitType(Order, [
+  '__v',
+  'productWithMesurments',
+]) {
+  @Expose()
+  @ValidateNested({ each: true })
+  @Type(() => ProductWithMesurmentsType)
+  public productWithMesurments: ProductWithMesurmentsType[];
 }
 
 // update
 export class UpdateOrderBody extends OmitType(Order, ['__v', '_id', 'date']) {
-  @IsMongoId()
-  public product: Ref<Product>;
+  @Exclude()
+  @IsOptional()
+  protected _: null;
 }
 
 // export class UpdateOrderCompletedStatus {
