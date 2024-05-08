@@ -5,6 +5,7 @@ import {
   IsDate,
   // IsEnum,
   IsMongoId,
+  IsNumber,
   IsOptional,
   IsString,
 } from 'class-validator';
@@ -50,6 +51,31 @@ export class Availability extends Document {
   @IsOptional()
   @prop({ type: Boolean, default: false })
   public completed: boolean;
+
+  @Expose()
+  @IsNumber()
+  @prop({
+    type: Number,
+  })
+  public lynxGirth: number;
+  @Expose()
+  @IsNumber()
+  @prop({
+    type: Number,
+  })
+  public toeCircumference: number;
+  @Expose()
+  @IsNumber()
+  @prop({
+    type: Number,
+  })
+  public footLength: number;
+  @Expose()
+  @IsNumber()
+  @prop({
+    type: Number,
+  })
+  public size: number;
 }
 
 export const AvailabilityModel = getModelForClass(Availability, {

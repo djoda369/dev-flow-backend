@@ -89,7 +89,10 @@ export async function modelFilter<T, V>({
           find[key] = { ...(find[key] ?? {}), $lte: parsedValue };
           break;
         case 'in':
-          find[key] = { ...(find[key] ?? {}), $in: parsedValue };
+          find[key] = {
+            ...(find[key] ?? {}),
+            $in: [...parsedValue.split(',')],
+          };
           break;
         case 'nin':
           find[key] = { ...(find[key] ?? {}), $nin: parsedValue };

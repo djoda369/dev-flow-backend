@@ -1,5 +1,6 @@
 import { Ref } from '@typegoose/typegoose';
 import { plainToInstance } from 'class-transformer';
+import jwt from 'jsonwebtoken';
 import {
   Authorized,
   Body,
@@ -10,6 +11,7 @@ import {
   Post,
   Put,
   QueryParams,
+  Req,
 } from 'routing-controllers';
 import { OpenAPI, ResponseSchema } from 'routing-controllers-openapi';
 
@@ -31,19 +33,34 @@ export class AvailabilityController {
   constructor(private availabilityService: AvailabilityService) {}
 
   @OpenAPI({ security: [{ bearerAuth: [] }] })
-  @Authorized(Roles.ADMIN)
   @ResponseSchema(FilterSingleAvailabilityResponse)
   @Post('/')
-  public async createavailability(@Body() body: CreateAvailabilityBody) {
-    await this.availabilityService.create({
-      ...body,
-    });
+  public async createavailability(
+    @Req() req,
+    @Body() body: CreateAvailabilityBody,
+  ) {
+    const authorization = req.header('authorization');
+    console.log(authorization);
+    if (authorization && authorization.split(' ')[0] === 'Bearer') {
+      const authorization = req.header('authorization').split(' ')[1];
+      const decoded: any = jwt.decode(authorization);
+
+      const { id } = decoded as { id: string };
+      console.log(id);
+      await this.availabilityService.create({
+        ...body,
+      });
+    } else {
+      console.log('else');
+      await this.availabilityService.create({
+        ...body,
+      });
+    }
 
     return { message: `Availability created successfully` };
   }
 
   @OpenAPI({ security: [{ bearerAuth: [] }] })
-  @Authorized(Roles.ADMIN)
   @Get('/')
   @ResponseSchema(FilterAvailabilityResponse)
   public async getavailabilitys(

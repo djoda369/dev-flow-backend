@@ -57,7 +57,7 @@ export class OrderController {
       sort,
       filter,
       q,
-      populate: 'product',
+      populate: 'productWithMesurments.product',
       Model: OrderType,
     });
 
