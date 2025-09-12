@@ -7,6 +7,7 @@ import { Document } from 'api/types/document.types';
 
 export enum Roles {
   ADMIN = 'admin',
+  EMPLOYEE = 'employee',
   USER = 'user',
 }
 export type RoleType = `${Roles}`;

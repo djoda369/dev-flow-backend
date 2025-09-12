@@ -5,6 +5,7 @@ import { IsMongoId, ValidateNested } from 'class-validator';
 
 import { Reservation } from 'api/models/reservation.modal';
 import { Service } from 'api/models/service.modal';
+
 import { FilterMeta } from './filter.types';
 
 // Create – pri kreiranju rezervacije izostavljamo MongoDB internu verziju (__v) i _id,

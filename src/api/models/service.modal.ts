@@ -1,15 +1,20 @@
-import { getModelForClass, prop } from '@typegoose/typegoose';
-import { Expose, Type } from 'class-transformer';
+import { Ref, getModelForClass, prop } from '@typegoose/typegoose';
+import { Expose, Transform, Type } from 'class-transformer';
 import {
   IsArray,
+  IsMongoId,
   IsNumber,
   IsOptional,
   IsString,
   ValidateNested,
 } from 'class-validator';
+import { SchemaTypes } from 'mongoose';
 import { Container } from 'typedi';
 
 import { Document } from 'api/types/document.types';
+import { transformMongoId } from 'utils/class-transformers/transformMongoId';
+
+import { Category } from './category.modal';
 
 /**
  * Ako ti treba da čuvaš i ID, možeš kreirati poseban sub-dokument (Price).
@@ -32,9 +37,6 @@ export class Price {
   public duration: number;
 }
 
-/**
- * Glavni entitet za Service.
- */
 export class Service extends Document {
   @Expose()
   @IsString()
@@ -42,17 +44,17 @@ export class Service extends Document {
   public name: string;
 
   @Expose()
-  @IsString()
-  @IsOptional()
-  @prop({ type: String, default: '' })
-  public image?: string;
-
-  @Expose()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => Price)
   @prop({ type: () => [Price], default: [] })
   public prices: Price[];
+
+  @Expose()
+  @IsMongoId()
+  @Transform(transformMongoId)
+  @prop({ type: () => SchemaTypes.ObjectId, ref: 'Category', required: true })
+  public category: Ref<Category>;
 
   @Expose()
   @IsString()

@@ -13,16 +13,17 @@ import {
 } from 'routing-controllers';
 import { OpenAPI, ResponseSchema } from 'routing-controllers-openapi';
 
+import { Service } from 'api/models/service.modal';
 import { Roles } from 'api/models/user.model'; // ako želiš da ograničiš pristup ADMIN roli
-import { FilterQueryParams } from 'api/types/filter.types';
 import { ServiceService } from 'api/services/service.service';
+import { FilterQueryParams } from 'api/types/filter.types';
 import {
   CreateServiceBody,
   FilterServiceResponse,
   FilterSingleServiceResponse,
+  ServiceType,
   UpdateServiceBody,
 } from 'api/types/service.types';
-import { Service } from 'api/models/service.modal';
 
 @JsonController('/service')
 export class ServiceController {
@@ -61,6 +62,8 @@ export class ServiceController {
       sort,
       filter,
       q,
+      populate: 'category',
+      Model: ServiceType,
     });
 
     return { data: services, meta };
