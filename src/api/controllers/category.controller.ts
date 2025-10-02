@@ -45,8 +45,7 @@ export class CategoryController {
     return { message: `Category created successfully` };
   }
 
-  @OpenAPI({ security: [{ bearerAuth: [] }] })
-  @Authorized(Roles.ADMIN)
+  @OpenAPI({})
   @Get('/')
   @ResponseSchema(FilterCategoryeResponse)
   public async getCategory(

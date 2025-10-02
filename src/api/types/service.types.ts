@@ -1,5 +1,5 @@
 import { OmitType } from '@nestjs/swagger';
-import { Exclude, Type } from 'class-transformer';
+import { Exclude, Expose, Type } from 'class-transformer';
 import { IsOptional, ValidateNested } from 'class-validator';
 
 import { Category } from 'api/models/category.modal';
@@ -10,6 +10,7 @@ import { FilterMeta } from 'api/types/filter.types';
  * CREATE Body - izbacujemo `_id` i sve što ne želimo da korisnik menja (npr. sistemska polja).
  */
 export class ServiceType extends OmitType(Service, ['__v', 'category']) {
+  @Expose()
   @ValidateNested()
   @Type(() => Category)
   category: Category;

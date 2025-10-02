@@ -1,74 +1,143 @@
-import { getModelForClass, prop, Ref } from '@typegoose/typegoose';
+import {
+  Ref,
+  getModelForClass,
+  modelOptions,
+  prop,
+} from '@typegoose/typegoose';
 import { Expose, Transform, Type } from 'class-transformer';
 import {
   IsDate,
+  IsEnum,
   IsMongoId,
+  IsNumber,
   IsOptional,
   IsString,
   ValidateNested,
 } from 'class-validator';
+import { SchemaTypes } from 'mongoose';
 import { Container } from 'typedi';
-import { Service } from './service.modal';
-import { User } from './user.model';
 
 import { Document } from 'api/types/document.types';
 import { transformMongoId } from 'utils/class-transformers/transformMongoId';
-import { SchemaTypes } from 'mongoose';
 
-// Ako već imaš User model, importuj ga:
-// import { User } from './User.model';
+import { Service } from './service.modal';
+import { User } from './user.model';
 
-/**
- * Klasa za minimalne podatke o korisniku,
- * kada se ne koristi referenca na postojeći User.
- */
-export class ReservationUserInfo {
-  @Expose()
-  @IsOptional()
-  @IsString()
-  @prop({ required: true })
-  public name?: string;
-
-  @Expose()
-  @IsOptional()
-  @IsString()
-  @prop({ required: true })
-  public email?: string;
+export enum ReservationStatus {
+  PENDING = 'pending',
+  CONFIRMED = 'confirmed',
+  CANCELLED = 'cancelled',
+  COMPLETED = 'completed',
 }
 
+export type ReservationStatusType = `${ReservationStatus}`;
+
+export class ReservationUserInfo {
+  @Expose()
+  @IsString()
+  @prop({ required: true, trim: true })
+  public name!: string;
+
+  @Expose()
+  @IsOptional()
+  @IsString()
+  @prop({ required: false, trim: true, lowercase: true })
+  public email?: string;
+
+  @Expose()
+  @IsOptional()
+  @IsString()
+  @prop({ required: false, trim: true })
+  public phone?: string;
+}
+
+@modelOptions({ schemaOptions: { timestamps: true } })
 export class Reservation extends Document {
+  /** Početak termina (datetime) */
   @Expose()
   @IsDate()
   @Type(() => Date)
-  @prop({ required: true })
-  public dateTime: Date;
+  @prop({ type: Date, required: true })
+  public startDateTime!: Date;
 
   @Expose()
+  @IsDate()
+  @Type(() => Date)
+  @prop({ type: Date, required: true })
+  public endDateTime!: Date;
+
+  /** Registrovani korisnik (ako postoji) */
+  @Expose()
   @IsOptional()
-  @prop({ ref: 'User', required: false })
+  @prop({ ref: () => User, required: false, type: () => SchemaTypes.ObjectId })
   public user?: Ref<User>;
 
+  /** Gost (neregistrovan korisnik) – alternativa umesto `user` */
   @Expose()
   @IsOptional()
   @ValidateNested()
   @Type(() => ReservationUserInfo)
-  @prop({ type: ReservationUserInfo, default: undefined })
+  @prop({ _id: false, type: () => ReservationUserInfo, required: false })
   public userInfo?: ReservationUserInfo;
 
+  /** Zaposleni (frizer) koji radi termin */
   @Expose()
   @IsMongoId()
   @Transform(transformMongoId)
-  @prop({ type: () => SchemaTypes.ObjectId, ref: 'Service', required: true })
-  public service: Ref<Service>;
+  @prop({ type: () => SchemaTypes.ObjectId, ref: () => User, required: true })
+  public employee!: Ref<User>;
 
+  /** Servis koji se rezerviše */
   @Expose()
+  @IsMongoId()
+  @Transform(transformMongoId)
+  @prop({
+    type: () => SchemaTypes.ObjectId,
+    ref: () => Service,
+    required: true,
+  })
+  public service!: Ref<Service>;
+
+  /**
+   * Ako servis ima varijante (variants[]), ovde čuvamo izabranu varijantu po nazivu.
+   * (Ako koristiš identifikatore varijanti, možeš dodati i `variantId?: string`.)
+   */
+  @Expose()
+  @IsOptional()
   @IsString()
-  @prop({ required: true })
-  public priceVariant: string;
+  @prop({ required: false, trim: true })
+  public variantTitle?: string;
+
+  /** Snapshot cene u trenutku kreiranja (ne vezuj se za trenutnu cenu servisa) */
+  @Expose()
+  @IsNumber()
+  @prop({ required: true, min: 0 })
+  public price!: number;
+
+  /** Snapshot trajanja u minutima u trenutku kreiranja */
+  @Expose()
+  @IsNumber()
+  @prop({ required: true, min: 1 })
+  public duration!: number;
+
+  /** Status rezervacije */
+  @Expose()
+  @IsEnum(ReservationStatus)
+  @prop({
+    type: String,
+    enum: ReservationStatus,
+    default: ReservationStatus.CONFIRMED,
+    index: true,
+  })
+  public status!: ReservationStatusType;
+
+  /** Napomena (opciono) */
+  @Expose()
+  @IsOptional()
+  @IsString()
+  @prop({ required: false, trim: true })
+  public notes?: string;
 }
 
-export const ReservationModel = getModelForClass(Reservation, {
-  schemaOptions: { timestamps: true },
-});
-
+export const ReservationModel = getModelForClass(Reservation);
 Container.set(Reservation.name, ReservationModel);

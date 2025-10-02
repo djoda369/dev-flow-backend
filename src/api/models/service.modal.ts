@@ -20,11 +20,11 @@ import { Category } from './category.modal';
  * Ako ti treba da čuvaš i ID, možeš kreirati poseban sub-dokument (Price).
  * Npr: { title: 'Short', price: 500 }.
  */
-export class Price {
+export class Variant {
   @Expose()
   @IsString()
   @prop({ required: true })
-  public title: string;
+  public title: string; // npr: "Short Hair", "Long Hair"
 
   @Expose()
   @IsNumber()
@@ -34,7 +34,7 @@ export class Price {
   @Expose()
   @IsNumber()
   @prop({ required: true })
-  public duration: number;
+  public duration: number; // minute
 }
 
 export class Service extends Document {
@@ -44,12 +44,29 @@ export class Service extends Document {
   public name: string;
 
   @Expose()
+  @prop({ type: Boolean, default: false })
+  public hasVariants: boolean;
+
+  // Ako je single price service
+  @Expose()
+  @IsNumber()
+  @IsOptional()
+  @prop({ type: Number })
+  public basePrice?: number;
+
+  @Expose()
+  @IsNumber()
+  @IsOptional()
+  @prop({ type: Number })
+  public baseDuration?: number;
+
+  // Ako je multi-variant service
+  @Expose()
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => Price)
-  @prop({ type: () => [Price], default: [] })
-  public prices: Price[];
-
+  @Type(() => Variant)
+  @prop({ type: () => [Variant], default: [] })
+  public variants: Variant[];
   @Expose()
   @IsMongoId()
   @Transform(transformMongoId)

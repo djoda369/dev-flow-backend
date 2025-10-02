@@ -1,6 +1,6 @@
 import { getModelForClass, prop } from '@typegoose/typegoose';
 import { Expose } from 'class-transformer';
-import { IsDate, IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsDate, IsEnum, IsOptional, IsString } from 'class-validator';
 import { Container } from 'typedi';
 
 import { Document } from 'api/types/document.types';
@@ -50,6 +50,24 @@ export class User extends Document {
   @IsOptional()
   @prop({ type: Date })
   public lastLogin: Date;
+
+  @Expose()
+  @IsString()
+  @IsOptional()
+  @prop({ type: String })
+  public phone?: string;
+
+  @Expose()
+  @IsString()
+  @IsOptional()
+  @prop({ type: String })
+  public profilePicture?: string;
+
+  @Expose()
+  @IsArray()
+  @IsOptional()
+  @prop({ type: [String], default: [] })
+  public languages?: string[];
 }
 
 export const UserModel = getModelForClass(User, {

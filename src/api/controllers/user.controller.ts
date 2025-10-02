@@ -4,7 +4,6 @@ import { plainToInstance } from 'class-transformer';
 import {
   Authorized,
   Body,
-  CurrentUser,
   Delete,
   Get,
   JsonController,
@@ -16,6 +15,7 @@ import {
 import { OpenAPI, ResponseSchema } from 'routing-controllers-openapi';
 
 import { Roles, User } from 'api/models/user.model';
+import { EmployeeConfigService } from 'api/services/employee-config.service';
 import { MailSerivce } from 'api/services/mail.service';
 import { UserService } from 'api/services/user.service';
 import { FilterQueryParams } from 'api/types/filter.types';
@@ -36,6 +36,7 @@ export class UserController {
   constructor(
     private userService: UserService,
     private mailService: MailSerivce,
+    private employeeConfigService: EmployeeConfigService,
   ) {}
 
   @OpenAPI({ security: [{ bearerAuth: [] }] })
@@ -48,7 +49,7 @@ export class UserController {
     if (checkUser) throw new Error('User with email already exists');
 
     const hashedPassword = await bcrypt.hash(password, 12);
-    await this.userService.create({
+    const userId = await this.userService.create({
       name,
       email,
       role,
@@ -56,17 +57,23 @@ export class UserController {
       profileImage,
     });
 
+    // If the user is an employee, automatically create employee config
+    if (role === Roles.EMPLOYEE) {
+      try {
+        await this.employeeConfigService.createForEmployee(userId.toString());
+      } catch (error) {
+        // Log the error but don't fail user creation
+        console.error('Failed to create employee config:', error);
+      }
+    }
+
     return { message: `User created successfully` };
   }
 
-  @OpenAPI({ security: [{ bearerAuth: [] }] })
-  @Authorized(Roles.ADMIN)
+  @OpenAPI({})
   @Get('/')
   @ResponseSchema(FilterUserResponse)
-  public async getUsers(
-    @QueryParams() queryParams: FilterQueryParams<User>,
-    @CurrentUser() user: User,
-  ) {
+  public async getUsers(@QueryParams() queryParams: FilterQueryParams<User>) {
     const { limit, page, sort, filter, q } = plainToInstance(
       FilterQueryParams,
       queryParams,
@@ -77,14 +84,12 @@ export class UserController {
       sort,
       filter,
       q,
-      defaultFilter: { _id: { $ne: user._id } },
     });
 
     return { data: users, meta };
   }
 
-  @OpenAPI({ security: [{ bearerAuth: [] }] })
-  @Authorized(Roles.ADMIN)
+  @OpenAPI({})
   @Get('/:id')
   @ResponseSchema(FilterSingleUserResponse)
   public async getSingleUser(@Param('id') id: Ref<User>) {
@@ -95,6 +100,47 @@ export class UserController {
     });
 
     return { data: user };
+  }
+
+  @OpenAPI({})
+  @Get('/employees')
+  @ResponseSchema(FilterUserResponse)
+  public async getAllEmployees(
+    @QueryParams() queryParams: FilterQueryParams<User>,
+  ) {
+    const { limit, page, sort, filter, q } = plainToInstance(
+      FilterQueryParams,
+      queryParams,
+    );
+
+    const { data: employees, meta } = await this.userService.filter({
+      limit,
+      page,
+      sort,
+      filter,
+      q,
+      defaultFilter: { role: Roles.EMPLOYEE },
+    });
+
+    return { data: employees, meta };
+  }
+
+  @OpenAPI({})
+  @Get('/employees/:id')
+  @ResponseSchema(FilterSingleUserResponse)
+  public async getSingleEmployee(@Param('id') id: Ref<User>) {
+    const employee = await this.userService.findOne({
+      filter: {
+        _id: id,
+        role: Roles.EMPLOYEE,
+      },
+    });
+
+    if (!employee) {
+      throw new Error('Employee not found');
+    }
+
+    return { data: employee };
   }
 
   @OpenAPI({ security: [{ bearerAuth: [] }] })
@@ -121,6 +167,24 @@ export class UserController {
   @Delete('/:id')
   @ResponseSchema(FilterSingleUserResponse)
   public async deleteUser(@Param('id') id: Ref<User>) {
+    // First, get the user to check their role
+    const user = await this.userService.findOne({ filter: { _id: id } });
+
+    if (!user) {
+      throw new Error('User not found');
+    }
+
+    // If the user is an employee, delete their employee config first
+    if (user.role === Roles.EMPLOYEE) {
+      try {
+        await this.employeeConfigService.deleteByEmployeeId(id.toString());
+      } catch (error) {
+        // Log the error but don't fail user deletion if employee config doesn't exist
+        console.warn('Employee config not found or already deleted:', error);
+      }
+    }
+
+    // Delete the user
     await this.userService.delete(id);
 
     return { message: 'User deleted successfully' };

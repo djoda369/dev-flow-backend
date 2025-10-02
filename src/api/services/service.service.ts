@@ -1,7 +1,7 @@
-import { Service } from 'api/models/service.modal';
 import { Model } from 'mongoose';
 import { Inject } from 'typedi';
 
+import { Service } from 'api/models/service.modal';
 import { CRUD } from 'utils/models/CRUD';
 
 export class ServiceService extends CRUD<Service> {

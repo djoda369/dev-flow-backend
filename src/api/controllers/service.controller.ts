@@ -14,7 +14,7 @@ import {
 import { OpenAPI, ResponseSchema } from 'routing-controllers-openapi';
 
 import { Service } from 'api/models/service.modal';
-import { Roles } from 'api/models/user.model'; // ako želiš da ograničiš pristup ADMIN roli
+import { Roles } from 'api/models/user.model';
 import { ServiceService } from 'api/services/service.service';
 import { FilterQueryParams } from 'api/types/filter.types';
 import {
@@ -46,7 +46,7 @@ export class ServiceController {
     return { message: `Service created successfully` };
   }
 
-  @OpenAPI({ security: [{ bearerAuth: [] }] })
+  @OpenAPI({})
   @Get('/')
   @ResponseSchema(FilterServiceResponse)
   public async getServices(
@@ -69,14 +69,13 @@ export class ServiceController {
     return { data: services, meta };
   }
 
-  @OpenAPI({ security: [{ bearerAuth: [] }] })
+  @OpenAPI({})
   @Get('/:id')
   @ResponseSchema(FilterSingleServiceResponse)
   public async getSingleService(@Param('id') id: Ref<Service>) {
-    const service = await this.serviceService.findOne({
-      filter: {
-        _id: id,
-      },
+    const service = await this.serviceService.findOneById<ServiceType>(id, {
+      populate: 'category',
+      Model: ServiceType,
     });
 
     return { data: service };
