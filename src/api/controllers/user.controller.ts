@@ -43,7 +43,7 @@ export class UserController {
   @Authorized(Roles.ADMIN)
   @Post('/')
   public async createUser(@Body() body: CreateUserBody) {
-    const { name, email, password, role, profileImage } = body;
+    const { name, email, password, role, profileImage, phone } = body;
     const checkUser = await this.userService.findOne({ filter: { email } });
 
     if (checkUser) throw new Error('User with email already exists');
@@ -55,6 +55,7 @@ export class UserController {
       role,
       password: hashedPassword,
       profileImage,
+      phone,
     });
 
     // If the user is an employee, automatically create employee config
@@ -70,7 +71,8 @@ export class UserController {
     return { message: `User created successfully` };
   }
 
-  @OpenAPI({})
+  @OpenAPI({ security: [{ bearerAuth: [] }] })
+  @Authorized(Roles.ADMIN)
   @Get('/')
   @ResponseSchema(FilterUserResponse)
   public async getUsers(@QueryParams() queryParams: FilterQueryParams<User>) {
@@ -87,19 +89,6 @@ export class UserController {
     });
 
     return { data: users, meta };
-  }
-
-  @OpenAPI({})
-  @Get('/:id')
-  @ResponseSchema(FilterSingleUserResponse)
-  public async getSingleUser(@Param('id') id: Ref<User>) {
-    const user = await this.userService.findOne({
-      filter: {
-        _id: id,
-      },
-    });
-
-    return { data: user };
   }
 
   @OpenAPI({})
@@ -123,6 +112,20 @@ export class UserController {
     });
 
     return { data: employees, meta };
+  }
+
+  @OpenAPI({ security: [{ bearerAuth: [] }] })
+  @Authorized(Roles.ADMIN)
+  @Get('/:id')
+  @ResponseSchema(FilterSingleUserResponse)
+  public async getSingleUser(@Param('id') id: Ref<User>) {
+    const user = await this.userService.findOne({
+      filter: {
+        _id: id,
+      },
+    });
+
+    return { data: user };
   }
 
   @OpenAPI({})
@@ -151,12 +154,12 @@ export class UserController {
     @Param('id') id: Ref<User>,
     @Body() body: UpdateUserBody,
   ) {
-    const { name, role, profileImage } = body;
+    const { name, role, profileImage, phone } = body;
     const user = await this.userService.updateOneById(id, {
       name,
       role,
-
       profileImage,
+      phone,
     });
 
     return { data: user };

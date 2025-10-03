@@ -11,18 +11,28 @@ export class CreateUserBody extends OmitType(User, ['__v', '_id']) {
   @Expose()
   @IsString()
   public password: string;
+
+  @Expose()
+  @IsOptional()
+  @IsString()
+  public phone?: string;
 }
 
 export class UpdateUserBody extends PickType(User, [
   'name',
   'role',
   'profileImage',
+  'phone',
 ]) {
   @IsEnum(Roles)
   public role: Roles;
 }
 
-export class PutMeBody extends PickType(User, ['name', 'profileImage']) {
+export class PutMeBody extends PickType(User, [
+  'name',
+  'profileImage',
+  'phone',
+]) {
   @Exclude()
   @IsOptional()
   protected _: null;

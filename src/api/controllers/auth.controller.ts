@@ -31,8 +31,12 @@ export class AuthController {
   @ResponseSchema(null)
   @Put('/me')
   public async putMe(@CurrentUser() user: User, @Body() body: PutMeBody) {
-    const { name, profileImage } = body;
-    await this.userService.updateOneById(user._id, { name, profileImage });
+    const { name, profileImage, phone } = body;
+    await this.userService.updateOneById(user._id, {
+      name,
+      profileImage,
+      phone,
+    });
 
     return { message: 'User updated successfully' };
   }

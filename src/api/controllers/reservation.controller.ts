@@ -30,13 +30,20 @@ export class ReservationController {
 
   /**
    * Kreira novu rezervaciju.
-   * Pre kreiranja proverava da li isti korisnik ili email već ima rezervaciju za taj dan.
+   * TODO: Duplicate check disabled for now - client wants no confirmation
+   * Previously checked if same user/email already has reservation for that day
    */
   @OpenAPI({ summary: 'Create a new reservation' })
   @Post('/')
   public async createReservation(@Body() body: CreateReservationBody) {
-    await this.reservationService.create(body);
-    return { message: 'Reservation created successfully' };
+    const reservation = await this.reservationService.create(body);
+
+    const reservationId = reservation.toString();
+
+    return {
+      message: 'Reservation created successfully',
+      reservationId: reservationId,
+    };
   }
 
   /**
@@ -77,42 +84,46 @@ export class ReservationController {
   }
 
   /**
-   * Ažurira rezervaciju. Ukoliko se menja datum i vreme ili korisnički podaci,
-   * proverava se da li već postoji rezervacija za taj dan za istog korisnika.
+   * Ažurira rezervaciju.
+   * TODO: Duplicate check disabled for now - client wants no confirmation
+   * Previously checked if same user/email already has reservation for that day
    */
-  @OpenAPI({ summary: 'Update a reservation' })
+  @OpenAPI({ summary: 'Update a reservation (no authentication required)' })
   @Put('/:id')
   @ResponseSchema(FilterSingleReservationResponse)
   public async updateReservation(
     @Param('id') id: Ref<Reservation>,
     @Body() body: UpdateReservationBody,
   ) {
-    // Ako se menja datum/vreme (ili korisnički podaci), proveravamo duplikate
-    if (body.startDateTime) {
-      const reservationDate = new Date(body.startDateTime);
-      const startOfDay = new Date(reservationDate);
-      startOfDay.setHours(0, 0, 0, 0);
-      const endOfDay = new Date(reservationDate);
-      endOfDay.setHours(23, 59, 59, 999);
+    // TODO: Duplicate reservation check disabled for now - client wants no confirmation
+    // Uncomment the code below if client wants to prevent spam/multiple reservations per day
 
-      const filter: any = {
-        startDateTime: { $gte: startOfDay, $lte: endOfDay },
-        _id: { $ne: id },
-      };
+    // // Ako se menja datum/vreme (ili korisnički podaci), proveravamo duplikate
+    // if (body.startDateTime) {
+    //   const reservationDate = new Date(body.startDateTime);
+    //   const startOfDay = new Date(reservationDate);
+    //   startOfDay.setHours(0, 0, 0, 0);
+    //   const endOfDay = new Date(reservationDate);
+    //   endOfDay.setHours(23, 59, 59, 999);
 
-      if (body.user) {
-        filter.user = body.user;
-      } else if (body.userInfo && body.userInfo.email) {
-        filter['userInfo.email'] = body.userInfo.email;
-      }
+    //   const filter: any = {
+    //     startDateTime: { $gte: startOfDay, $lte: endOfDay },
+    //     _id: { $ne: id },
+    //   };
 
-      const existingReservation = await this.reservationService.findOne({
-        filter,
-      });
-      if (existingReservation) {
-        throw new Error('You already have a reservation on that day.');
-      }
-    }
+    //   if (body.user) {
+    //     filter.user = body.user;
+    //   } else if (body.userInfo && body.userInfo.email) {
+    //     filter['userInfo.email'] = body.userInfo.email;
+    //   }
+
+    //   const existingReservation = await this.reservationService.findOne({
+    //     filter,
+    //   });
+    //   if (existingReservation) {
+    //     throw new Error('You already have a reservation on that day.');
+    //   }
+    // }
 
     const reservation = await this.reservationService.updateOneById(id, body);
     return { data: reservation };
