@@ -1,7 +1,7 @@
 {
-  "name": "nit-nis-be",
+  "name": "backstage-friseur-be",
   "version": "1.0.0",
-  "description": "Nit Nis Backend",
+  "description": "Backstage Friseur Backend",
   "main": "app.ts",
   "scripts": {
     "prepare": "npx husky install",

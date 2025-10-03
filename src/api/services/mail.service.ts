@@ -30,7 +30,7 @@ export class MailSerivce {
         {
           From: {
             Email: 'djordje.stankovic.priv@gmail.com',
-            Name: 'Nit Nis',
+            Name: 'Backstage Friseur',
           },
           To: [
             {

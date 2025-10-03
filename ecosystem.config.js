@@ -1,7 +1,7 @@
 module.exports = {
   apps: [
     {
-      name: 'Nit nis',
+      name: 'Backstage Friseur',
       script: './dist/app.js',
     },
   ],
