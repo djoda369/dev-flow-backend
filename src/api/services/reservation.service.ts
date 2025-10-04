@@ -13,7 +13,7 @@ import {
   AvailableTimeSlot,
 } from 'api/types/reservation.types';
 import { CRUD } from 'utils/models/CRUD';
-import { localToUtc } from 'utils/timezone';
+import { localToUtc, nowInTimezone } from 'utils/timezone';
 
 export class ReservationService extends CRUD<Reservation> {
   constructor(
@@ -266,6 +266,11 @@ export class ReservationService extends CRUD<Reservation> {
       serviceDuration = service.baseDuration || 60;
     }
 
+    // Get current time in local timezone
+    const currentTime = nowInTimezone();
+    const currentDate = currentTime.toISOString().split('T')[0]; // YYYY-MM-DD format
+    const isToday = date === currentDate;
+
     // Generate time slots (every 15 minutes from 8:00 to 20:00)
     const timeSlots: AvailableTimeSlot[] = [];
     const startHour = 8;
@@ -288,6 +293,15 @@ export class ReservationService extends CRUD<Reservation> {
         // Check if slot is available
         let available = true;
         let reason = '';
+
+        // Check if the time slot is in the past (only for today)
+        if (isToday) {
+          const slotTimeInLocal = new Date(slotTimeString);
+          if (slotTimeInLocal <= currentTime) {
+            available = false;
+            reason = 'Time slot is in the past';
+          }
+        }
 
         // Check salon working hours
         if (isSalonException) {
