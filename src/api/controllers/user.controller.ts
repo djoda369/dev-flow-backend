@@ -20,6 +20,7 @@ import { MailSerivce } from 'api/services/mail.service';
 import { UserService } from 'api/services/user.service';
 import { FilterQueryParams } from 'api/types/filter.types';
 import {
+  CreatePublicUserBody,
   CreateUserBody,
   FilterSingleUserResponse,
   FilterUserResponse,
@@ -43,6 +44,10 @@ export class UserController {
   @Authorized(Roles.ADMIN)
   @Post('/')
   public async createUser(@Body() body: CreateUserBody) {
+    console.log(
+      'USOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
+    );
+    console.log('body', body);
     const { name, email, password, role, profileImage, phone } = body;
     const checkUser = await this.userService.findOne({ filter: { email } });
 
@@ -67,6 +72,27 @@ export class UserController {
         console.error('Failed to create employee config:', error);
       }
     }
+
+    return { message: `User created successfully` };
+  }
+
+  @OpenAPI({})
+  @Post('/public')
+  public async createPublicUser(@Body() body: CreatePublicUserBody) {
+    const { name, email, password, profileImage, phone } = body;
+    const checkUser = await this.userService.findOne({ filter: { email } });
+
+    if (checkUser) throw new Error('User with email already exists');
+
+    const hashedPassword = await bcrypt.hash(password, 12);
+    await this.userService.create({
+      name,
+      email,
+      role: Roles.USER,
+      password: hashedPassword,
+      profileImage,
+      phone,
+    });
 
     return { message: `User created successfully` };
   }

@@ -18,6 +18,21 @@ export class CreateUserBody extends OmitType(User, ['__v', '_id']) {
   public phone?: string;
 }
 
+export class CreatePublicUserBody extends OmitType(User, [
+  '__v',
+  '_id',
+  'role',
+]) {
+  @Expose()
+  @IsString()
+  public password: string;
+
+  @Expose()
+  @IsOptional()
+  @IsString()
+  public phone?: string;
+}
+
 export class UpdateUserBody extends PickType(User, [
   'name',
   'role',
