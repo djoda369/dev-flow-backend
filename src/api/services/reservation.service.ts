@@ -547,4 +547,222 @@ export class ReservationService extends CRUD<Reservation> {
 
     return result;
   }
+
+  /**
+   * Get user's future reservations
+   */
+  async getUserFutureReservations(userId: Ref<User>) {
+    const now = new Date();
+
+    const reservations = await this.model
+      .find({
+        user: userId,
+        startDateTime: { $gte: now },
+        status: { $ne: 'cancelled' },
+      })
+      .populate({
+        path: 'service',
+        populate: {
+          path: 'category',
+        },
+      })
+      .populate('user')
+      .populate('employee')
+      .sort({ startDateTime: 1 }) // Sort by start date ascending
+      .lean()
+      .exec();
+
+    // Transform _id fields to strings
+    return reservations.map((reservation) => ({
+      ...reservation,
+      _id: reservation._id?.toString(),
+      service: reservation.service
+        ? {
+            ...(reservation.service as any),
+            _id: (reservation.service as any)._id?.toString(),
+            category: (reservation.service as any).category
+              ? {
+                  ...(reservation.service as any).category,
+                  _id: (reservation.service as any).category._id?.toString(),
+                }
+              : (reservation.service as any).category,
+          }
+        : reservation.service,
+      employee: reservation.employee
+        ? {
+            ...(reservation.employee as any),
+            _id: (reservation.employee as any)._id?.toString(),
+          }
+        : reservation.employee,
+      user: reservation.user
+        ? {
+            ...(reservation.user as any),
+            _id: (reservation.user as any)._id?.toString(),
+          }
+        : reservation.user,
+    }));
+  }
+
+  /**
+   * Get user's past reservations
+   */
+  async getUserPastReservations(userId: Ref<User>) {
+    const now = new Date();
+
+    const reservations = await this.model
+      .find({
+        user: userId,
+        startDateTime: { $lt: now },
+      })
+      .populate({
+        path: 'service',
+        populate: {
+          path: 'category',
+        },
+      })
+      .populate('user')
+      .populate('employee')
+      .sort({ startDateTime: -1 }) // Sort by start date descending (most recent first)
+      .lean()
+      .exec();
+
+    // Transform _id fields to strings
+    return reservations.map((reservation) => ({
+      ...reservation,
+      _id: reservation._id?.toString(),
+      service: reservation.service
+        ? {
+            ...(reservation.service as any),
+            _id: (reservation.service as any)._id?.toString(),
+            category: (reservation.service as any).category
+              ? {
+                  ...(reservation.service as any).category,
+                  _id: (reservation.service as any).category._id?.toString(),
+                }
+              : (reservation.service as any).category,
+          }
+        : reservation.service,
+      employee: reservation.employee
+        ? {
+            ...(reservation.employee as any),
+            _id: (reservation.employee as any)._id?.toString(),
+          }
+        : reservation.employee,
+      user: reservation.user
+        ? {
+            ...(reservation.user as any),
+            _id: (reservation.user as any)._id?.toString(),
+          }
+        : reservation.user,
+    }));
+  }
+
+  /**
+   * Get guest user's future reservations by email
+   */
+  async getGuestFutureReservations(email: string) {
+    const now = new Date();
+
+    const reservations = await this.model
+      .find({
+        'userInfo.email': email,
+        startDateTime: { $gte: now },
+        status: { $ne: 'cancelled' },
+      })
+      .populate({
+        path: 'service',
+        populate: {
+          path: 'category',
+        },
+      })
+      .populate('user')
+      .populate('employee')
+      .sort({ startDateTime: 1 }) // Sort by start date ascending
+      .lean()
+      .exec();
+
+    // Transform _id fields to strings
+    return reservations.map((reservation) => ({
+      ...reservation,
+      _id: reservation._id?.toString(),
+      service: reservation.service
+        ? {
+            ...(reservation.service as any),
+            _id: (reservation.service as any)._id?.toString(),
+            category: (reservation.service as any).category
+              ? {
+                  ...(reservation.service as any).category,
+                  _id: (reservation.service as any).category._id?.toString(),
+                }
+              : (reservation.service as any).category,
+          }
+        : reservation.service,
+      employee: reservation.employee
+        ? {
+            ...(reservation.employee as any),
+            _id: (reservation.employee as any)._id?.toString(),
+          }
+        : reservation.employee,
+      user: reservation.user
+        ? {
+            ...(reservation.user as any),
+            _id: (reservation.user as any)._id?.toString(),
+          }
+        : reservation.user,
+    }));
+  }
+
+  /**
+   * Get guest user's past reservations by email
+   */
+  async getGuestPastReservations(email: string) {
+    const now = new Date();
+
+    const reservations = await this.model
+      .find({
+        'userInfo.email': email,
+        startDateTime: { $lt: now },
+      })
+      .populate({
+        path: 'service',
+        populate: {
+          path: 'category',
+        },
+      })
+      .populate('user')
+      .populate('employee')
+      .sort({ startDateTime: -1 }) // Sort by start date descending (most recent first)
+      .lean()
+      .exec();
+
+    // Transform _id fields to strings
+    return reservations.map((reservation) => ({
+      ...reservation,
+      _id: reservation._id?.toString(),
+      service: reservation.service
+        ? {
+            ...(reservation.service as any),
+            _id: (reservation.service as any)._id?.toString(),
+            category: (reservation.service as any).category
+              ? {
+                  ...(reservation.service as any).category,
+                  _id: (reservation.service as any).category._id?.toString(),
+                }
+              : (reservation.service as any).category,
+          }
+        : reservation.service,
+      employee: reservation.employee
+        ? {
+            ...(reservation.employee as any),
+            _id: (reservation.employee as any)._id?.toString(),
+          }
+        : reservation.employee,
+      user: reservation.user
+        ? {
+            ...(reservation.user as any),
+            _id: (reservation.user as any)._id?.toString(),
+          }
+        : reservation.user,
+    }));
+  }
 }

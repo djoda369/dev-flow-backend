@@ -211,4 +211,53 @@ export class ReservationController {
 
     return { data: reservation };
   }
+
+  /**
+   * Get user's future reservations
+   */
+  @OpenAPI({ summary: 'Get user future reservations' })
+  @Get('/user/:userId/future')
+  @ResponseSchema(FilterReservationResponse)
+  public async getUserFutureReservations(@Param('userId') userId: string) {
+    const reservations =
+      await this.reservationService.getUserFutureReservations(userId as any);
+    return { data: reservations };
+  }
+
+  /**
+   * Get user's past reservations
+   */
+  @OpenAPI({ summary: 'Get user past reservations' })
+  @Get('/user/:userId/past')
+  @ResponseSchema(FilterReservationResponse)
+  public async getUserPastReservations(@Param('userId') userId: string) {
+    const reservations = await this.reservationService.getUserPastReservations(
+      userId as any,
+    );
+    return { data: reservations };
+  }
+
+  /**
+   * Get guest user's future reservations by email
+   */
+  @OpenAPI({ summary: 'Get guest user future reservations by email' })
+  @Get('/guest/:email/future')
+  @ResponseSchema(FilterReservationResponse)
+  public async getGuestFutureReservations(@Param('email') email: string) {
+    const reservations =
+      await this.reservationService.getGuestFutureReservations(email);
+    return { data: reservations };
+  }
+
+  /**
+   * Get guest user's past reservations by email
+   */
+  @OpenAPI({ summary: 'Get guest user past reservations by email' })
+  @Get('/guest/:email/past')
+  @ResponseSchema(FilterReservationResponse)
+  public async getGuestPastReservations(@Param('email') email: string) {
+    const reservations =
+      await this.reservationService.getGuestPastReservations(email);
+    return { data: reservations };
+  }
 }

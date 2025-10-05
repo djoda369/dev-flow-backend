@@ -30,6 +30,7 @@ import {
   // PutUserStatus,
   // SetUserPasswordBody,
   UpdateUserBody,
+  UpdateUserPublicBody,
 } from 'api/types/user.types';
 
 @JsonController('/user')
@@ -44,10 +45,6 @@ export class UserController {
   @Authorized(Roles.ADMIN)
   @Post('/')
   public async createUser(@Body() body: CreateUserBody) {
-    console.log(
-      'USOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO',
-    );
-    console.log('body', body);
     const { name, email, password, role, profileImage, phone } = body;
     const checkUser = await this.userService.findOne({ filter: { email } });
 
@@ -170,6 +167,47 @@ export class UserController {
     }
 
     return { data: employee };
+  }
+
+  @OpenAPI({ summary: 'Update user publicly (no admin required)' })
+  @Put('/public/:id')
+  @ResponseSchema(FilterSingleUserResponse)
+  public async updateUserPublic(
+    @Param('id') id: Ref<User>,
+    @Body() body: UpdateUserPublicBody,
+  ) {
+    const { name, email, profileImage, phone } = body;
+
+    // Check if user exists and is of type USER (not admin or employee)
+    const existingUser = await this.userService.findOne({
+      filter: { _id: id },
+    });
+    if (!existingUser) {
+      throw new Error('User not found');
+    }
+
+    if (existingUser.role !== Roles.USER) {
+      throw new Error(
+        'Only regular users can be updated through this endpoint',
+      );
+    }
+
+    // Check if email is being changed and if new email already exists
+    if (email && email !== existingUser.email) {
+      const emailExists = await this.userService.findOne({ filter: { email } });
+      if (emailExists) {
+        throw new Error('User with this email already exists');
+      }
+    }
+
+    const user = await this.userService.updateOneById(id, {
+      name,
+      email,
+      profileImage,
+      phone,
+    });
+
+    return { data: user };
   }
 
   @OpenAPI({ security: [{ bearerAuth: [] }] })

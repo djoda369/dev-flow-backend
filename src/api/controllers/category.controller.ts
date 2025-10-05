@@ -66,8 +66,7 @@ export class CategoryController {
     return { data: categories, meta };
   }
 
-  @OpenAPI({ security: [{ bearerAuth: [] }] })
-  @Authorized(Roles.ADMIN)
+  @OpenAPI({})
   @Get('/:id')
   @ResponseSchema(FilterSingleCategoryResponse)
   public async getSingleCategory(@Param('id') id: Ref<Category>) {

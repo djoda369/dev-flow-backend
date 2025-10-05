@@ -20,18 +20,24 @@ export function authorizationChecker(): (
     roles: Roles[],
   ): Promise<boolean> {
     const { id } = await authService.parseTokenFromRequest(action.request);
+
+    if (!id) {
+      log.warn('No credentials given');
+      return false;
+    }
+
     const user = await userService.findOne({
       filter: { _id: id },
       Model: User,
     });
 
-    if (!roles.includes(user.role)) {
-      log.warn('Wrong type of user');
+    if (!user) {
+      log.warn('User not found');
       return false;
     }
 
-    if (!id) {
-      log.warn('No credentials given');
+    if (!roles.includes(user.role)) {
+      log.warn('Wrong type of user');
       return false;
     }
 
