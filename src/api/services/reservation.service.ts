@@ -13,7 +13,7 @@ import {
   AvailableTimeSlot,
 } from 'api/types/reservation.types';
 import { CRUD } from 'utils/models/CRUD';
-import { localToUtc, nowInTimezone } from 'utils/timezone';
+import { localToUtc, nowInTimezone, utcToLocalIso } from 'utils/timezone';
 
 export class ReservationService extends CRUD<Reservation> {
   constructor(
@@ -31,6 +31,19 @@ export class ReservationService extends CRUD<Reservation> {
     super(Reservation, reservationModal, {
       searchFields: ['startDateTime, service'],
     });
+  }
+
+  /**
+   * Transform reservation dates from UTC to local timezone
+   */
+  public transformReservationDates(reservation: any): any {
+    if (!reservation) return reservation;
+
+    return {
+      ...reservation,
+      startDateTime: utcToLocalIso(new Date(reservation.startDateTime)),
+      endDateTime: utcToLocalIso(new Date(reservation.endDateTime)),
+    };
   }
 
   /**
@@ -545,7 +558,7 @@ export class ReservationService extends CRUD<Reservation> {
         : reservation.user,
     };
 
-    return result;
+    return this.transformReservationDates(result);
   }
 
   /**
@@ -572,35 +585,39 @@ export class ReservationService extends CRUD<Reservation> {
       .lean()
       .exec();
 
-    // Transform _id fields to strings
-    return reservations.map((reservation) => ({
-      ...reservation,
-      _id: reservation._id?.toString(),
-      service: reservation.service
-        ? {
-            ...(reservation.service as any),
-            _id: (reservation.service as any)._id?.toString(),
-            category: (reservation.service as any).category
-              ? {
-                  ...(reservation.service as any).category,
-                  _id: (reservation.service as any).category._id?.toString(),
-                }
-              : (reservation.service as any).category,
-          }
-        : reservation.service,
-      employee: reservation.employee
-        ? {
-            ...(reservation.employee as any),
-            _id: (reservation.employee as any)._id?.toString(),
-          }
-        : reservation.employee,
-      user: reservation.user
-        ? {
-            ...(reservation.user as any),
-            _id: (reservation.user as any)._id?.toString(),
-          }
-        : reservation.user,
-    }));
+    // Transform _id fields to strings and dates to local timezone
+    return reservations.map((reservation) => {
+      const transformed = {
+        ...reservation,
+        _id: reservation._id?.toString(),
+        service: reservation.service
+          ? {
+              ...(reservation.service as any),
+              _id: (reservation.service as any)._id?.toString(),
+              category: (reservation.service as any).category
+                ? {
+                    ...(reservation.service as any).category,
+                    _id: (reservation.service as any).category._id?.toString(),
+                  }
+                : (reservation.service as any).category,
+            }
+          : reservation.service,
+        employee: reservation.employee
+          ? {
+              ...(reservation.employee as any),
+              _id: (reservation.employee as any)._id?.toString(),
+            }
+          : reservation.employee,
+        user: reservation.user
+          ? {
+              ...(reservation.user as any),
+              _id: (reservation.user as any)._id?.toString(),
+            }
+          : reservation.user,
+      };
+
+      return this.transformReservationDates(transformed);
+    });
   }
 
   /**
@@ -626,35 +643,39 @@ export class ReservationService extends CRUD<Reservation> {
       .lean()
       .exec();
 
-    // Transform _id fields to strings
-    return reservations.map((reservation) => ({
-      ...reservation,
-      _id: reservation._id?.toString(),
-      service: reservation.service
-        ? {
-            ...(reservation.service as any),
-            _id: (reservation.service as any)._id?.toString(),
-            category: (reservation.service as any).category
-              ? {
-                  ...(reservation.service as any).category,
-                  _id: (reservation.service as any).category._id?.toString(),
-                }
-              : (reservation.service as any).category,
-          }
-        : reservation.service,
-      employee: reservation.employee
-        ? {
-            ...(reservation.employee as any),
-            _id: (reservation.employee as any)._id?.toString(),
-          }
-        : reservation.employee,
-      user: reservation.user
-        ? {
-            ...(reservation.user as any),
-            _id: (reservation.user as any)._id?.toString(),
-          }
-        : reservation.user,
-    }));
+    // Transform _id fields to strings and dates to local timezone
+    return reservations.map((reservation) => {
+      const transformed = {
+        ...reservation,
+        _id: reservation._id?.toString(),
+        service: reservation.service
+          ? {
+              ...(reservation.service as any),
+              _id: (reservation.service as any)._id?.toString(),
+              category: (reservation.service as any).category
+                ? {
+                    ...(reservation.service as any).category,
+                    _id: (reservation.service as any).category._id?.toString(),
+                  }
+                : (reservation.service as any).category,
+            }
+          : reservation.service,
+        employee: reservation.employee
+          ? {
+              ...(reservation.employee as any),
+              _id: (reservation.employee as any)._id?.toString(),
+            }
+          : reservation.employee,
+        user: reservation.user
+          ? {
+              ...(reservation.user as any),
+              _id: (reservation.user as any)._id?.toString(),
+            }
+          : reservation.user,
+      };
+
+      return this.transformReservationDates(transformed);
+    });
   }
 
   /**
@@ -681,35 +702,39 @@ export class ReservationService extends CRUD<Reservation> {
       .lean()
       .exec();
 
-    // Transform _id fields to strings
-    return reservations.map((reservation) => ({
-      ...reservation,
-      _id: reservation._id?.toString(),
-      service: reservation.service
-        ? {
-            ...(reservation.service as any),
-            _id: (reservation.service as any)._id?.toString(),
-            category: (reservation.service as any).category
-              ? {
-                  ...(reservation.service as any).category,
-                  _id: (reservation.service as any).category._id?.toString(),
-                }
-              : (reservation.service as any).category,
-          }
-        : reservation.service,
-      employee: reservation.employee
-        ? {
-            ...(reservation.employee as any),
-            _id: (reservation.employee as any)._id?.toString(),
-          }
-        : reservation.employee,
-      user: reservation.user
-        ? {
-            ...(reservation.user as any),
-            _id: (reservation.user as any)._id?.toString(),
-          }
-        : reservation.user,
-    }));
+    // Transform _id fields to strings and dates to local timezone
+    return reservations.map((reservation) => {
+      const transformed = {
+        ...reservation,
+        _id: reservation._id?.toString(),
+        service: reservation.service
+          ? {
+              ...(reservation.service as any),
+              _id: (reservation.service as any)._id?.toString(),
+              category: (reservation.service as any).category
+                ? {
+                    ...(reservation.service as any).category,
+                    _id: (reservation.service as any).category._id?.toString(),
+                  }
+                : (reservation.service as any).category,
+            }
+          : reservation.service,
+        employee: reservation.employee
+          ? {
+              ...(reservation.employee as any),
+              _id: (reservation.employee as any)._id?.toString(),
+            }
+          : reservation.employee,
+        user: reservation.user
+          ? {
+              ...(reservation.user as any),
+              _id: (reservation.user as any)._id?.toString(),
+            }
+          : reservation.user,
+      };
+
+      return this.transformReservationDates(transformed);
+    });
   }
 
   /**
@@ -735,34 +760,38 @@ export class ReservationService extends CRUD<Reservation> {
       .lean()
       .exec();
 
-    // Transform _id fields to strings
-    return reservations.map((reservation) => ({
-      ...reservation,
-      _id: reservation._id?.toString(),
-      service: reservation.service
-        ? {
-            ...(reservation.service as any),
-            _id: (reservation.service as any)._id?.toString(),
-            category: (reservation.service as any).category
-              ? {
-                  ...(reservation.service as any).category,
-                  _id: (reservation.service as any).category._id?.toString(),
-                }
-              : (reservation.service as any).category,
-          }
-        : reservation.service,
-      employee: reservation.employee
-        ? {
-            ...(reservation.employee as any),
-            _id: (reservation.employee as any)._id?.toString(),
-          }
-        : reservation.employee,
-      user: reservation.user
-        ? {
-            ...(reservation.user as any),
-            _id: (reservation.user as any)._id?.toString(),
-          }
-        : reservation.user,
-    }));
+    // Transform _id fields to strings and dates to local timezone
+    return reservations.map((reservation) => {
+      const transformed = {
+        ...reservation,
+        _id: reservation._id?.toString(),
+        service: reservation.service
+          ? {
+              ...(reservation.service as any),
+              _id: (reservation.service as any)._id?.toString(),
+              category: (reservation.service as any).category
+                ? {
+                    ...(reservation.service as any).category,
+                    _id: (reservation.service as any).category._id?.toString(),
+                  }
+                : (reservation.service as any).category,
+            }
+          : reservation.service,
+        employee: reservation.employee
+          ? {
+              ...(reservation.employee as any),
+              _id: (reservation.employee as any)._id?.toString(),
+            }
+          : reservation.employee,
+        user: reservation.user
+          ? {
+              ...(reservation.user as any),
+              _id: (reservation.user as any)._id?.toString(),
+            }
+          : reservation.user,
+      };
+
+      return this.transformReservationDates(transformed);
+    });
   }
 }

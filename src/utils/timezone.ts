@@ -63,3 +63,16 @@ export function formatInTimezone(
 ): string {
   return dayjs(date).tz(timezone).format(format);
 }
+
+/**
+ * Transform UTC date to local timezone ISO string
+ * @param utcDate - UTC Date object
+ * @param timezone - Timezone (defaults to app timezone)
+ * @returns Local datetime string in ISO format
+ */
+export function utcToLocalIso(
+  utcDate: Date,
+  timezone: string = env.timezone.default,
+): string {
+  return dayjs(utcDate).tz(timezone).format('YYYY-MM-DDTHH:mm:ss');
+}
