@@ -2,8 +2,11 @@ import { OmitType } from '@nestjs/swagger';
 import { Exclude, Type } from 'class-transformer';
 import { IsOptional, ValidateNested } from 'class-validator';
 
-import { Category } from 'api/models/category.modal';
+import { Category, CategoryType } from 'api/models/category.modal';
 import { FilterMeta } from 'api/types/filter.types';
+
+// Export CategoryType enum for frontend use
+export { CategoryType };
 
 /**
  * CREATE Body - izbacujemo `_id` i sve što ne želimo da korisnik menja (npr. sistemska polja).

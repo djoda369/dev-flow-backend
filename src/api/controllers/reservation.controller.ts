@@ -36,8 +36,6 @@ export class ReservationController {
   @OpenAPI({ summary: 'Create a new reservation' })
   @Post('/')
   public async createReservation(@Body() body: CreateReservationBody) {
-    console.log('Creating reservation', body);
-
     const reservation = await this.reservationService.create(body);
 
     const reservationId = reservation.toString();
@@ -102,8 +100,6 @@ export class ReservationController {
     @Param('id') id: Ref<Reservation>,
     @Body() body: UpdateReservationBody,
   ) {
-    console.log('Updating reservation', body);
-
     // TODO: Duplicate reservation check disabled for now - client wants no confirmation
     // Uncomment the code below if client wants to prevent spam/multiple reservations per day
 

@@ -1,9 +1,18 @@
 import { getModelForClass, prop } from '@typegoose/typegoose';
 import { Expose } from 'class-transformer';
-import { IsString } from 'class-validator';
+import { IsEnum, IsString } from 'class-validator';
 import { Container } from 'typedi';
 
 import { Document } from 'api/types/document.types';
+
+export enum CategoryType {
+  BARBER = 'Barber',
+  HAIR_REMOVAL = 'Hair removal',
+  FACE = 'Face',
+  MASSAGE = 'Massage',
+}
+
+export type CategoryTypeType = `${CategoryType}`;
 
 export class Category extends Document {
   @Expose()
@@ -15,6 +24,16 @@ export class Category extends Document {
   @IsString()
   @prop({ required: true })
   public image?: string;
+
+  @Expose()
+  @IsEnum(CategoryType)
+  @prop({
+    type: String,
+    enum: CategoryType,
+    required: true,
+    index: true,
+  })
+  public type!: CategoryTypeType;
 }
 
 export const CategoryModel = getModelForClass(Category, {
