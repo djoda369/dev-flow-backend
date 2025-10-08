@@ -130,7 +130,13 @@ export class ReservationController {
     //   }
     // }
 
-    await this.reservationService.updateOneById(id, body);
+    // Convert startDateTime to Date if it's a string
+    const updateData: any = { ...body };
+    if (body.startDateTime && typeof body.startDateTime === 'string') {
+      updateData.startDateTime = new Date(body.startDateTime);
+    }
+
+    await this.reservationService.updateOneById(id, updateData);
     const reservation = await this.reservationService.findOneWithPopulate(id);
     return { data: reservation };
   }

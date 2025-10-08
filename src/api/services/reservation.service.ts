@@ -1,3 +1,5 @@
+import { EventEmitter } from 'events';
+
 import { Ref } from '@typegoose/typegoose';
 import { Model } from 'mongoose';
 import { Inject } from 'typedi';
@@ -16,6 +18,8 @@ import { CRUD } from 'utils/models/CRUD';
 import { localToUtc, nowInTimezone, utcToLocalIso } from 'utils/timezone';
 
 export class ReservationService extends CRUD<Reservation> {
+  private eventEmitter: EventEmitter;
+
   constructor(
     @Inject(Reservation.name)
     reservationModal: Model<Reservation>,
@@ -31,6 +35,100 @@ export class ReservationService extends CRUD<Reservation> {
     super(Reservation, reservationModal, {
       searchFields: ['startDateTime, service'],
     });
+    this.eventEmitter = new EventEmitter();
+  }
+
+  /**
+   * Get event emitter for listening to reservation events
+   */
+  public getEventEmitter(): EventEmitter {
+    return this.eventEmitter;
+  }
+
+  /**
+   * Override create method to emit event
+   */
+  public async create(data: Partial<Reservation>): Promise<any> {
+    const reservation = await super.create(data);
+
+    // Emit reservation.created event
+    this.eventEmitter.emit('reservation.created', {
+      reservation,
+      isEmployeeChanged: false,
+    });
+
+    return reservation;
+  }
+
+  /**
+   * Override updateOneById to emit events and detect employee changes
+   */
+  public async updateOneById(
+    id: Ref<Reservation>,
+    data: Partial<Reservation>,
+  ): Promise<any> {
+    // Get old reservation to compare employee
+    const oldReservation = await this.model.findById(id).lean().exec();
+
+    if (!oldReservation) {
+      throw new Error('Reservation not found');
+    }
+
+    const oldEmployeeId = oldReservation.employee?.toString();
+    const newEmployeeId = data.employee?.toString();
+
+    // Update reservation
+    const updated = await super.updateOneById(id, data);
+
+    // Get updated reservation
+    const updatedReservation = await this.model.findById(id).lean().exec();
+
+    // Check if employee changed
+    const isEmployeeChanged = newEmployeeId && oldEmployeeId !== newEmployeeId;
+
+    if (isEmployeeChanged) {
+      // Emit employee.changed event
+      this.eventEmitter.emit('reservation.updated', {
+        reservation: updatedReservation,
+        oldEmployee: oldEmployeeId,
+        isEmployeeChanged: true,
+      });
+    } else {
+      // Emit regular update event
+      this.eventEmitter.emit('reservation.updated', {
+        reservation: updatedReservation,
+        isEmployeeChanged: false,
+      });
+    }
+
+    return updated;
+  }
+
+  /**
+   * Override delete to emit cancelled event
+   */
+  public async delete(id: Ref<Reservation>): Promise<any> {
+    // Get reservation before deleting
+    const reservation = await this.model.findById(id).lean().exec();
+
+    if (!reservation) {
+      throw new Error('Reservation not found');
+    }
+
+    // First, update status to cancelled
+    await this.model
+      .findByIdAndUpdate(id, { status: 'cancelled' })
+      .lean()
+      .exec();
+
+    // Emit cancelled event
+    this.eventEmitter.emit('reservation.cancelled', {
+      reservation,
+      isEmployeeChanged: false,
+    });
+
+    // Then delete
+    return await super.delete(id);
   }
 
   /**
