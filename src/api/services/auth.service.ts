@@ -10,8 +10,8 @@ export class AuthService {
   async parseTokenFromRequest(req: Request) {
     const authorization = req.header('authorization');
     if (authorization && authorization.split(' ')[0] === 'Bearer') {
-      const authorization = req.header('authorization').split(' ')[1];
-      const decoded: any = jwt.decode(authorization);
+      const token = authorization.split(' ')[1];
+      const decoded: any = jwt.decode(token);
 
       const { id } = decoded as { id: string };
 

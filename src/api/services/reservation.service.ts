@@ -33,7 +33,7 @@ export class ReservationService extends CRUD<Reservation> {
     private workingHoursModel: Model<WorkingHours>,
   ) {
     super(Reservation, reservationModal, {
-      searchFields: ['startDateTime, service'],
+      searchFields: ['startDateTime', 'services'],
     });
     this.eventEmitter = new EventEmitter();
   }
@@ -105,6 +105,37 @@ export class ReservationService extends CRUD<Reservation> {
   }
 
   /**
+   * Cancel reservation (set status to cancelled without deleting)
+   */
+  public async cancelReservation(id: Ref<Reservation>): Promise<any> {
+    // Get reservation before cancelling
+    const reservation = await this.model.findById(id).lean().exec();
+
+    if (!reservation) {
+      throw new Error('Reservation not found');
+    }
+
+    // Check if already cancelled
+    if (reservation.status === 'cancelled') {
+      throw new Error('Reservation is already cancelled');
+    }
+
+    // Update status to cancelled
+    await this.model
+      .findByIdAndUpdate(id, { status: 'cancelled' })
+      .lean()
+      .exec();
+
+    // Emit cancelled event
+    this.eventEmitter.emit('reservation.cancelled', {
+      reservation,
+      isEmployeeChanged: false,
+    });
+
+    return { success: true };
+  }
+
+  /**
    * Override delete to emit cancelled event
    */
   public async delete(id: Ref<Reservation>): Promise<any> {
@@ -145,15 +176,51 @@ export class ReservationService extends CRUD<Reservation> {
   }
 
   /**
-   * Get available employees for a specific service
+   * Calculate total duration for multiple services
+   */
+  private async calculateTotalDuration(
+    serviceInputs: Array<{ serviceId: string; variantTitle?: string }>,
+  ): Promise<number> {
+    let totalDuration = 0;
+
+    for (const input of serviceInputs) {
+      const service = await this.serviceModel.findById(input.serviceId);
+      if (!service) {
+        throw new Error(`Service not found: ${input.serviceId}`);
+      }
+
+      if (service.hasVariants && input.variantTitle) {
+        const variant = service.variants.find(
+          (v) => v.title === input.variantTitle,
+        );
+        if (!variant) {
+          throw new Error(
+            `Variant "${input.variantTitle}" not found for service ${input.serviceId}`,
+          );
+        }
+        totalDuration += variant.duration;
+      } else {
+        totalDuration += service.baseDuration || 60;
+      }
+    }
+
+    return totalDuration;
+  }
+
+  /**
+   * Get available employees for multiple services
    */
   async getAvailableEmployees(
-    serviceId: Ref<Service>,
+    serviceIds: Ref<Service>[],
   ): Promise<AvailableEmployee[]> {
-    // Get service details
-    const service = await this.serviceModel.findById(serviceId);
-    if (!service) {
-      throw new Error('Service not found');
+    // If serviceIds array is provided and not empty, verify all services exist
+    if (serviceIds && serviceIds.length > 0) {
+      const services = await this.serviceModel.find({
+        _id: { $in: serviceIds },
+      });
+      if (services.length !== serviceIds.length) {
+        throw new Error('One or more services not found');
+      }
     }
 
     // Get all employees (users with role EMPLOYEE)
@@ -177,15 +244,10 @@ export class ReservationService extends CRUD<Reservation> {
    */
   async getAvailableDays(
     employeeId: Ref<User>,
-    serviceId: Ref<Service>,
+    serviceInputs: Array<{ serviceId: string; variantTitle?: string }>,
     startDate: string, // Format: "YYYY-MM-DD"
+    excludeReservationId?: Ref<Reservation>, // Optional: exclude this reservation from conflict check
   ): Promise<AvailableDay[]> {
-    // Get service details
-    const service = await this.serviceModel.findById(serviceId);
-    if (!service) {
-      throw new Error('Service not found');
-    }
-
     // Get employee config
     const employeeConfig = await this.employeeConfigModel.findOne({
       employee: employeeId,
@@ -278,10 +340,18 @@ export class ReservationService extends CRUD<Reservation> {
         const endOfDayUtc = localToUtc(dayEndLocal);
 
         // Count existing reservations for this day
-        const existingReservationsCount = await this.model.countDocuments({
+        const filter: any = {
           employee: employeeId,
           startDateTime: { $gte: startOfDayUtc, $lte: endOfDayUtc },
-        });
+        };
+
+        // Exclude specific reservation if editing
+        if (excludeReservationId) {
+          filter._id = { $ne: excludeReservationId };
+        }
+
+        const existingReservationsCount =
+          await this.model.countDocuments(filter);
 
         // Simple heuristic: if there are more than 20 reservations in a day, consider it fully booked
         // This is a quick check to avoid generating all time slots
@@ -306,14 +376,13 @@ export class ReservationService extends CRUD<Reservation> {
    */
   async getAvailableTimeSlots(
     employeeId: Ref<User>,
-    serviceId: Ref<Service>,
+    serviceInputs: Array<{ serviceId: string; variantTitle?: string }>,
     date: string, // Format: "YYYY-MM-DD"
+    excludeReservationId?: Ref<Reservation>, // Optional: exclude this reservation from conflict check
   ): Promise<AvailableTimeSlot[]> {
-    // Get service details
-    const service = await this.serviceModel.findById(serviceId);
-    if (!service) {
-      throw new Error('Service not found');
-    }
+    // Calculate total duration for all services
+    const totalServiceDuration =
+      await this.calculateTotalDuration(serviceInputs);
 
     // Get employee config
     const employeeConfig = await this.employeeConfigModel.findOne({
@@ -361,21 +430,23 @@ export class ReservationService extends CRUD<Reservation> {
     const startOfDayUtc = localToUtc(startOfDayLocal);
     const endOfDayUtc = localToUtc(endOfDayLocal);
 
+    const reservationFilter: any = {
+      employee: employeeId,
+      startDateTime: { $gte: startOfDayUtc, $lte: endOfDayUtc },
+    };
+
+    // Exclude specific reservation if editing
+    if (excludeReservationId) {
+      reservationFilter._id = { $ne: excludeReservationId };
+    }
+
     const existingReservations = await this.model
-      .find({
-        employee: employeeId,
-        startDateTime: { $gte: startOfDayUtc, $lte: endOfDayUtc },
-      })
-      .select('startDateTime endDateTime duration')
+      .find(reservationFilter)
+      .select('startDateTime endDateTime totalDuration')
       .lean();
 
-    // Calculate service duration for the new service
-    let serviceDuration = 0;
-    if (service.hasVariants && service.variants.length > 0) {
-      serviceDuration = service.variants[0].duration;
-    } else {
-      serviceDuration = service.baseDuration || 60;
-    }
+    // Use total service duration
+    const serviceDuration = totalServiceDuration;
 
     // Get current time in local timezone
     const currentTime = nowInTimezone();
@@ -534,13 +605,13 @@ export class ReservationService extends CRUD<Reservation> {
    * Create reservation with full validation
    */
   async createReservationWithValidation(data: {
-    service: Ref<Service>;
+    services: Array<{ serviceId: string; variantTitle?: string }>;
     employee: Ref<User>;
     startDateTime: Date | string;
     user?: Ref<User>;
     userInfo?: any;
   }) {
-    const { service, employee, user, userInfo } = data;
+    const { services: serviceInputs, employee, user, userInfo } = data;
 
     // Convert local datetime to UTC if it's a string
     const startDateTime =
@@ -548,23 +619,56 @@ export class ReservationService extends CRUD<Reservation> {
         ? localToUtc(data.startDateTime)
         : data.startDateTime;
 
-    // Get service details
-    const serviceDoc = await this.serviceModel.findById(service);
-    if (!serviceDoc) {
-      throw new Error('Service not found');
-    }
+    // Build services array with price, duration, and order
+    const servicesData: any[] = [];
+    let totalPrice = 0;
+    let totalDuration = 0;
 
-    // Calculate duration based on service type
-    let duration = 0;
-    if (serviceDoc.hasVariants && serviceDoc.variants.length > 0) {
-      // For now, use first variant duration (should be selected by user)
-      duration = serviceDoc.variants[0].duration;
-    } else {
-      duration = serviceDoc.baseDuration || 60; // Default 1 hour
+    for (let i = 0; i < serviceInputs.length; i++) {
+      const input = serviceInputs[i];
+      const serviceDoc = await this.serviceModel.findById(input.serviceId);
+      if (!serviceDoc) {
+        throw new Error(`Service not found: ${input.serviceId}`);
+      }
+
+      let price = 0;
+      let duration = 0;
+
+      if (serviceDoc.hasVariants) {
+        if (!input.variantTitle) {
+          throw new Error(
+            `Variant title is required for service: ${serviceDoc.name}`,
+          );
+        }
+        const variant = serviceDoc.variants.find(
+          (v) => v.title === input.variantTitle,
+        );
+        if (!variant) {
+          throw new Error(
+            `Variant "${input.variantTitle}" not found for service ${serviceDoc.name}`,
+          );
+        }
+        price = variant.price;
+        duration = variant.duration;
+      } else {
+        price = serviceDoc.basePrice || 0;
+        duration = serviceDoc.baseDuration || 60;
+      }
+
+      servicesData.push({
+        service: serviceDoc._id,
+        variantTitle: input.variantTitle,
+        price,
+        duration,
+        order: i + 1,
+      });
+
+      totalPrice += price;
+      totalDuration += duration;
     }
 
     const endDateTime = new Date(startDateTime);
-    endDateTime.setMinutes(endDateTime.getMinutes() + duration);
+    endDateTime.setMinutes(endDateTime.getMinutes() + totalDuration);
 
     // Check if time slot is still available
     const conflictingReservation = await this.model.findOne({
@@ -586,23 +690,134 @@ export class ReservationService extends CRUD<Reservation> {
       startDateTime,
       endDateTime,
       employee,
-      service,
+      services: servicesData,
       user,
       userInfo,
-      price: serviceDoc.hasVariants
-        ? serviceDoc.variants[0].price
-        : serviceDoc.basePrice || 0,
-      duration: duration,
+      totalPrice,
+      totalDuration,
       status: 'confirmed' as const,
     };
 
     const createdReservation = await this.create(reservationData);
 
     // Return populated reservation
-    return await this.findOne({
-      filter: { _id: createdReservation._id },
-      populate: 'service user employee',
-    });
+    return await this.findOneWithPopulate(createdReservation._id);
+  }
+
+  /**
+   * Update reservation with full validation
+   */
+  async updateReservationWithValidation(
+    id: Ref<Reservation>,
+    data: {
+      services: Array<{ serviceId: string; variantTitle?: string }>;
+      employee: Ref<User>;
+      startDateTime?: Date | string;
+      user?: Ref<User>;
+      userInfo?: any;
+      status?: string;
+    },
+  ) {
+    const { services: serviceInputs, employee, user, userInfo, status } = data;
+
+    // Convert local datetime to UTC if it's a string
+    const startDateTime = data.startDateTime
+      ? typeof data.startDateTime === 'string'
+        ? localToUtc(data.startDateTime)
+        : data.startDateTime
+      : undefined;
+
+    // Build services array with price, duration, and order
+    const servicesData: any[] = [];
+    let totalPrice = 0;
+    let totalDuration = 0;
+
+    for (let i = 0; i < serviceInputs.length; i++) {
+      const input = serviceInputs[i];
+      const serviceDoc = await this.serviceModel.findById(input.serviceId);
+      if (!serviceDoc) {
+        throw new Error(`Service not found: ${input.serviceId}`);
+      }
+
+      let price = 0;
+      let duration = 0;
+
+      if (serviceDoc.hasVariants) {
+        if (!input.variantTitle) {
+          throw new Error(
+            `Variant title is required for service: ${serviceDoc.name}`,
+          );
+        }
+        const variant = serviceDoc.variants.find(
+          (v) => v.title === input.variantTitle,
+        );
+        if (!variant) {
+          throw new Error(
+            `Variant "${input.variantTitle}" not found for service ${serviceDoc.name}`,
+          );
+        }
+        price = variant.price;
+        duration = variant.duration;
+      } else {
+        price = serviceDoc.basePrice || 0;
+        duration = serviceDoc.baseDuration || 60;
+      }
+
+      servicesData.push({
+        service: serviceDoc._id,
+        variantTitle: input.variantTitle,
+        price,
+        duration,
+        order: i + 1,
+      });
+
+      totalPrice += price;
+      totalDuration += duration;
+    }
+
+    // Prepare update data
+    const updateData: any = {
+      employee,
+      services: servicesData,
+      totalPrice,
+      totalDuration,
+    };
+
+    // Add optional fields
+    if (user !== undefined) updateData.user = user;
+    if (userInfo !== undefined) updateData.userInfo = userInfo;
+    if (status !== undefined) updateData.status = status;
+
+    // If startDateTime is provided, calculate endDateTime
+    if (startDateTime) {
+      const endDateTime = new Date(startDateTime);
+      endDateTime.setMinutes(endDateTime.getMinutes() + totalDuration);
+
+      updateData.startDateTime = startDateTime;
+      updateData.endDateTime = endDateTime;
+
+      // Check if time slot is still available (excluding current reservation)
+      const conflictingReservation = await this.model.findOne({
+        _id: { $ne: id },
+        employee,
+        $or: [
+          {
+            startDateTime: { $lt: endDateTime },
+            endDateTime: { $gt: startDateTime },
+          },
+        ],
+      });
+
+      if (conflictingReservation) {
+        throw new Error('Time slot is no longer available');
+      }
+    }
+
+    // Update reservation
+    await this.updateOneById(id, updateData);
+
+    // Return populated reservation
+    return await this.findOneWithPopulate(id);
   }
 
   /**
@@ -612,7 +827,7 @@ export class ReservationService extends CRUD<Reservation> {
     const reservation = await this.model
       .findById(id)
       .populate({
-        path: 'service',
+        path: 'services.service',
         populate: {
           path: 'category',
         },
@@ -626,22 +841,25 @@ export class ReservationService extends CRUD<Reservation> {
       throw new Error('Reservation not found');
     }
 
-    // Manually ensure all _id fields are strings
+    // Manually ensure all _id fields are strings and transform services
     const result = {
       ...reservation,
       _id: reservation._id?.toString(),
-      service: reservation.service
-        ? {
-            ...(reservation.service as any),
-            _id: (reservation.service as any)._id?.toString(),
-            category: (reservation.service as any).category
-              ? {
-                  ...(reservation.service as any).category,
-                  _id: (reservation.service as any).category._id?.toString(),
-                }
-              : (reservation.service as any).category,
-          }
-        : reservation.service,
+      services: (reservation.services as any[])?.map((serviceItem: any) => ({
+        ...serviceItem,
+        service: serviceItem.service
+          ? {
+              ...serviceItem.service,
+              _id: serviceItem.service._id?.toString(),
+              category: serviceItem.service.category
+                ? {
+                    ...serviceItem.service.category,
+                    _id: serviceItem.service.category._id?.toString(),
+                  }
+                : serviceItem.service.category,
+            }
+          : serviceItem.service,
+      })),
       employee: reservation.employee
         ? {
             ...(reservation.employee as any),
@@ -672,7 +890,7 @@ export class ReservationService extends CRUD<Reservation> {
         status: { $ne: 'cancelled' },
       })
       .populate({
-        path: 'service',
+        path: 'services.service',
         populate: {
           path: 'category',
         },
@@ -688,18 +906,21 @@ export class ReservationService extends CRUD<Reservation> {
       const transformed = {
         ...reservation,
         _id: reservation._id?.toString(),
-        service: reservation.service
-          ? {
-              ...(reservation.service as any),
-              _id: (reservation.service as any)._id?.toString(),
-              category: (reservation.service as any).category
-                ? {
-                    ...(reservation.service as any).category,
-                    _id: (reservation.service as any).category._id?.toString(),
-                  }
-                : (reservation.service as any).category,
-            }
-          : reservation.service,
+        services: (reservation.services as any[])?.map((serviceItem: any) => ({
+          ...serviceItem,
+          service: serviceItem.service
+            ? {
+                ...serviceItem.service,
+                _id: serviceItem.service._id?.toString(),
+                category: serviceItem.service.category
+                  ? {
+                      ...serviceItem.service.category,
+                      _id: serviceItem.service.category._id?.toString(),
+                    }
+                  : serviceItem.service.category,
+              }
+            : serviceItem.service,
+        })),
         employee: reservation.employee
           ? {
               ...(reservation.employee as any),
@@ -730,7 +951,7 @@ export class ReservationService extends CRUD<Reservation> {
         startDateTime: { $lt: now },
       })
       .populate({
-        path: 'service',
+        path: 'services.service',
         populate: {
           path: 'category',
         },
@@ -746,18 +967,21 @@ export class ReservationService extends CRUD<Reservation> {
       const transformed = {
         ...reservation,
         _id: reservation._id?.toString(),
-        service: reservation.service
-          ? {
-              ...(reservation.service as any),
-              _id: (reservation.service as any)._id?.toString(),
-              category: (reservation.service as any).category
-                ? {
-                    ...(reservation.service as any).category,
-                    _id: (reservation.service as any).category._id?.toString(),
-                  }
-                : (reservation.service as any).category,
-            }
-          : reservation.service,
+        services: (reservation.services as any[])?.map((serviceItem: any) => ({
+          ...serviceItem,
+          service: serviceItem.service
+            ? {
+                ...serviceItem.service,
+                _id: serviceItem.service._id?.toString(),
+                category: serviceItem.service.category
+                  ? {
+                      ...serviceItem.service.category,
+                      _id: serviceItem.service.category._id?.toString(),
+                    }
+                  : serviceItem.service.category,
+              }
+            : serviceItem.service,
+        })),
         employee: reservation.employee
           ? {
               ...(reservation.employee as any),
@@ -789,7 +1013,7 @@ export class ReservationService extends CRUD<Reservation> {
         status: { $ne: 'cancelled' },
       })
       .populate({
-        path: 'service',
+        path: 'services.service',
         populate: {
           path: 'category',
         },
@@ -805,18 +1029,21 @@ export class ReservationService extends CRUD<Reservation> {
       const transformed = {
         ...reservation,
         _id: reservation._id?.toString(),
-        service: reservation.service
-          ? {
-              ...(reservation.service as any),
-              _id: (reservation.service as any)._id?.toString(),
-              category: (reservation.service as any).category
-                ? {
-                    ...(reservation.service as any).category,
-                    _id: (reservation.service as any).category._id?.toString(),
-                  }
-                : (reservation.service as any).category,
-            }
-          : reservation.service,
+        services: (reservation.services as any[])?.map((serviceItem: any) => ({
+          ...serviceItem,
+          service: serviceItem.service
+            ? {
+                ...serviceItem.service,
+                _id: serviceItem.service._id?.toString(),
+                category: serviceItem.service.category
+                  ? {
+                      ...serviceItem.service.category,
+                      _id: serviceItem.service.category._id?.toString(),
+                    }
+                  : serviceItem.service.category,
+              }
+            : serviceItem.service,
+        })),
         employee: reservation.employee
           ? {
               ...(reservation.employee as any),
@@ -847,7 +1074,7 @@ export class ReservationService extends CRUD<Reservation> {
         startDateTime: { $lt: now },
       })
       .populate({
-        path: 'service',
+        path: 'services.service',
         populate: {
           path: 'category',
         },
@@ -863,18 +1090,21 @@ export class ReservationService extends CRUD<Reservation> {
       const transformed = {
         ...reservation,
         _id: reservation._id?.toString(),
-        service: reservation.service
-          ? {
-              ...(reservation.service as any),
-              _id: (reservation.service as any)._id?.toString(),
-              category: (reservation.service as any).category
-                ? {
-                    ...(reservation.service as any).category,
-                    _id: (reservation.service as any).category._id?.toString(),
-                  }
-                : (reservation.service as any).category,
-            }
-          : reservation.service,
+        services: (reservation.services as any[])?.map((serviceItem: any) => ({
+          ...serviceItem,
+          service: serviceItem.service
+            ? {
+                ...serviceItem.service,
+                _id: serviceItem.service._id?.toString(),
+                category: serviceItem.service.category
+                  ? {
+                      ...serviceItem.service.category,
+                      _id: serviceItem.service.category._id?.toString(),
+                    }
+                  : serviceItem.service.category,
+              }
+            : serviceItem.service,
+        })),
         employee: reservation.employee
           ? {
               ...(reservation.employee as any),

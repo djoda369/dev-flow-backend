@@ -6,6 +6,7 @@ import {
 } from '@typegoose/typegoose';
 import { Expose, Transform, Type } from 'class-transformer';
 import {
+  IsArray,
   IsDate,
   IsEnum,
   IsMongoId,
@@ -51,6 +52,42 @@ export class ReservationUserInfo {
   public phone?: string;
 }
 
+/**
+ * Novi sub-dokument za servis u rezervaciji (za podršku više servisa)
+ */
+export class ReservationServiceItem {
+  @Expose()
+  @IsMongoId()
+  @Transform(transformMongoId)
+  @prop({
+    type: () => SchemaTypes.ObjectId,
+    ref: () => Service,
+    required: true,
+  })
+  public service!: Ref<Service>;
+
+  @Expose()
+  @IsOptional()
+  @IsString()
+  @prop({ required: false, trim: true })
+  public variantTitle?: string;
+
+  @Expose()
+  @IsNumber()
+  @prop({ required: true, min: 0 })
+  public price!: number;
+
+  @Expose()
+  @IsNumber()
+  @prop({ required: true, min: 1 })
+  public duration!: number;
+
+  @Expose()
+  @IsNumber()
+  @prop({ required: true, min: 1 })
+  public order!: number;
+}
+
 @modelOptions({ schemaOptions: { timestamps: true } })
 export class Reservation extends Document {
   /** Početak termina (datetime) */
@@ -87,38 +124,25 @@ export class Reservation extends Document {
   @prop({ type: () => SchemaTypes.ObjectId, ref: () => User, required: true })
   public employee!: Ref<User>;
 
-  /** Servis koji se rezerviše */
+  /** Niz servisa koji se rezervišu u ovoj rezervaciji */
   @Expose()
-  @IsMongoId()
-  @Transform(transformMongoId)
-  @prop({
-    type: () => SchemaTypes.ObjectId,
-    ref: () => Service,
-    required: true,
-  })
-  public service!: Ref<Service>;
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ReservationServiceItem)
+  @prop({ type: () => [ReservationServiceItem], required: true, _id: false })
+  public services!: ReservationServiceItem[];
 
-  /**
-   * Ako servis ima varijante (variants[]), ovde čuvamo izabranu varijantu po nazivu.
-   * (Ako koristiš identifikatore varijanti, možeš dodati i `variantId?: string`.)
-   */
-  @Expose()
-  @IsOptional()
-  @IsString()
-  @prop({ required: false, trim: true })
-  public variantTitle?: string;
-
-  /** Snapshot cene u trenutku kreiranja (ne vezuj se za trenutnu cenu servisa) */
+  /** Ukupna cena svih servisa (zbir) */
   @Expose()
   @IsNumber()
   @prop({ required: true, min: 0 })
-  public price!: number;
+  public totalPrice!: number;
 
-  /** Snapshot trajanja u minutima u trenutku kreiranja */
+  /** Ukupno trajanje svih servisa u minutima (zbir) */
   @Expose()
   @IsNumber()
   @prop({ required: true, min: 1 })
-  public duration!: number;
+  public totalDuration!: number;
 
   /** Status rezervacije */
   @Expose()

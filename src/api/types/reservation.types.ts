@@ -2,9 +2,12 @@ import { OmitType } from '@nestjs/swagger';
 import { Ref } from '@typegoose/typegoose';
 import { Type } from 'class-transformer';
 import {
+  IsArray,
   IsDate,
   IsMongoId,
+  IsNumber,
   IsOptional,
+  IsString,
   Validate,
   ValidateNested,
   ValidatorConstraint,
@@ -41,18 +44,37 @@ class UserOrUserInfoConstraint implements ValidatorConstraintInterface {
   }
 }
 
+/** -------------------- INPUT TYPES FOR SERVICES -------------------- */
+/**
+ * Input type za kreiranje servisa u rezervaciji.
+ * Frontend šalje ovo za svaki servis koji želi da rezerviše.
+ */
+export class CreateReservationServiceInput {
+  @IsMongoId()
+  public serviceId!: string;
+
+  @IsOptional()
+  @IsString()
+  public variantTitle?: string;
+}
+
 /** -------------------- CREATE -------------------- */
 /**
  * Create – dobija sva polja iz Reservation (bez __v i _id),
- * ali eksplicitno tražimo: service i employee kao MongoID,
+ * ali eksplicitno tražimo: services (niz) i employee kao MongoID,
  * dopuštamo user (MongoID) I/ILI userInfo (ugnežden).
  */
 export class CreateReservationBody extends OmitType(Reservation, [
   '__v',
   '_id',
+  'services',
+  'totalPrice',
+  'totalDuration',
 ]) {
-  @IsMongoId()
-  public service!: Ref<Service>;
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CreateReservationServiceInput)
+  public services!: CreateReservationServiceInput[];
 
   @IsMongoId()
   public employee!: Ref<User>;
@@ -96,8 +118,10 @@ export class AvailableDay {
 }
 
 export class CreateReservationFlowBody {
-  @IsMongoId()
-  public service!: Ref<Service>;
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CreateReservationServiceInput)
+  public services!: CreateReservationServiceInput[];
 
   @IsMongoId()
   public employee!: Ref<User>;
@@ -120,20 +144,43 @@ export class CreateReservationFlowBody {
   private _xorGuard!: never;
 }
 
-/** -------------------- RESPONSE (single item) -------------------- */
+/** -------------------- RESPONSE TYPES -------------------- */
+/**
+ * ReservationServiceItemType – servis item sa popolovanim Service dokumentom.
+ */
+export class ReservationServiceItemType {
+  @ValidateNested()
+  @Type(() => Service)
+  public service!: Service;
+
+  @IsOptional()
+  @IsString()
+  public variantTitle?: string;
+
+  @IsNumber()
+  public price!: number;
+
+  @IsNumber()
+  public duration!: number;
+
+  @IsNumber()
+  public order!: number;
+}
+
 /**
  * ReservationType – šta vraćaš ka FE nakon popolata.
- * Ovde obično želiš da je `service` popolovan, isto važi i za `employee`, a često i `user`.
+ * Ovde obično želiš da su `services` popolovani, isto važi i za `employee`, a često i `user`.
  */
 export class ReservationType extends OmitType(Reservation, [
   '__v',
-  'service',
+  'services',
   'employee',
   'user',
 ]) {
-  @ValidateNested()
-  @Type(() => Service)
-  service!: Service;
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ReservationServiceItemType)
+  services!: ReservationServiceItemType[];
 
   @ValidateNested()
   @Type(() => User)
@@ -148,16 +195,21 @@ export class ReservationType extends OmitType(Reservation, [
 /** -------------------- UPDATE -------------------- */
 /**
  * Update – isto kao create (bez __v i _id),
- * dozvoli menjanje service/employee/user/userInfo, uz isti XOR uslov.
+ * dozvoli menjanje services/employee/user/userInfo, uz isti XOR uslov.
  */
 export class UpdateReservationBody extends OmitType(Reservation, [
   '__v',
   '_id',
   'startDateTime',
   'endDateTime',
+  'services',
+  'totalPrice',
+  'totalDuration',
 ]) {
-  @IsMongoId()
-  public service!: Ref<Service>;
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CreateReservationServiceInput)
+  public services!: CreateReservationServiceInput[];
 
   @IsMongoId()
   public employee!: Ref<User>;

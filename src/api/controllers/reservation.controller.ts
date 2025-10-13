@@ -36,9 +36,17 @@ export class ReservationController {
   @OpenAPI({ summary: 'Create a new reservation' })
   @Post('/')
   public async createReservation(@Body() body: CreateReservationBody) {
-    const reservation = await this.reservationService.create(body);
+    // Use createReservationWithValidation which handles multiple services
+    const reservation =
+      await this.reservationService.createReservationWithValidation({
+        services: body.services,
+        employee: body.employee,
+        startDateTime: body.startDateTime,
+        user: body.user,
+        userInfo: body.userInfo,
+      });
 
-    const reservationId = reservation.toString();
+    const reservationId = reservation._id;
 
     return {
       message: 'Reservation created successfully',
@@ -65,7 +73,7 @@ export class ReservationController {
       sort,
       filter,
       q,
-      populate: 'service user employee',
+      populate: 'services.service user employee',
       Model: ReservationType,
     });
 
@@ -100,45 +108,33 @@ export class ReservationController {
     @Param('id') id: Ref<Reservation>,
     @Body() body: UpdateReservationBody,
   ) {
-    // TODO: Duplicate reservation check disabled for now - client wants no confirmation
-    // Uncomment the code below if client wants to prevent spam/multiple reservations per day
+    // Use updateReservationWithValidation which handles services properly
+    await this.reservationService.updateReservationWithValidation(id, {
+      services: body.services,
+      employee: body.employee,
+      startDateTime: body.startDateTime,
+      user: body.user,
+      userInfo: body.userInfo,
+      status: body.status,
+    });
 
-    // // Ako se menja datum/vreme (ili korisnički podaci), proveravamo duplikate
-    // if (body.startDateTime) {
-    //   const reservationDate = new Date(body.startDateTime);
-    //   const startOfDay = new Date(reservationDate);
-    //   startOfDay.setHours(0, 0, 0, 0);
-    //   const endOfDay = new Date(reservationDate);
-    //   endOfDay.setHours(23, 59, 59, 999);
+    return {
+      message: 'Reservation updated successfully',
+      reservationId: id,
+    };
+  }
 
-    //   const filter: any = {
-    //     startDateTime: { $gte: startOfDay, $lte: endOfDay },
-    //     _id: { $ne: id },
-    //   };
-
-    //   if (body.user) {
-    //     filter.user = body.user;
-    //   } else if (body.userInfo && body.userInfo.email) {
-    //     filter['userInfo.email'] = body.userInfo.email;
-    //   }
-
-    //   const existingReservation = await this.reservationService.findOne({
-    //     filter,
-    //   });
-    //   if (existingReservation) {
-    //     throw new Error('You already have a reservation on that day.');
-    //   }
-    // }
-
-    // Convert startDateTime to Date if it's a string
-    const updateData: any = { ...body };
-    if (body.startDateTime && typeof body.startDateTime === 'string') {
-      updateData.startDateTime = new Date(body.startDateTime);
-    }
-
-    await this.reservationService.updateOneById(id, updateData);
-    const reservation = await this.reservationService.findOneWithPopulate(id);
-    return { data: reservation };
+  /**
+   * Otkazuje rezervaciju (menja status na cancelled).
+   */
+  @OpenAPI({ summary: 'Cancel a reservation' })
+  @Post('/:id/cancel')
+  public async cancelReservation(@Param('id') id: Ref<Reservation>) {
+    await this.reservationService.cancelReservation(id);
+    return {
+      message: 'Reservation cancelled successfully',
+      reservationId: id,
+    };
   }
 
   /**
@@ -153,19 +149,56 @@ export class ReservationController {
   }
 
   /**
-   * Get available employees for a service
+   * Helper function to parse service IDs with variants
+   * Format: serviceId1_serviceId2~variant=VariantName_serviceId3
+   */
+  private parseServicesFromUrl(
+    serviceId: string,
+  ): Array<{ serviceId: string; variantTitle?: string }> {
+    const parts = serviceId.split('_').filter((part) => part.trim());
+
+    return parts.map((part) => {
+      if (part.includes('~variant=')) {
+        const [id, variantPart] = part.split('~variant=');
+        return {
+          serviceId: id.trim(),
+          variantTitle: variantPart.trim(),
+        };
+      }
+      return { serviceId: part.trim() };
+    });
+  }
+
+  /**
+   * Get available employees for services
+   * Podržava JEDAN ili VIŠE servisa - koristi "_" kao separator
+   * Podržava varijante: serviceId~variant=VariantName
+   * Primeri:
+   *   - Jedan servis:  /available-employees/service456
+   *   - Više servisa:  /available-employees/service1_service2_service3
+   *   - Sa varijantama: /available-employees/service1~variant=LongHair_service2
    */
   @OpenAPI({ summary: 'Get available employees for a service' })
   @Get('/available-employees/:serviceId')
   public async getAvailableEmployees(@Param('serviceId') serviceId: string) {
+    // Parse services with variants
+    const services = this.parseServicesFromUrl(serviceId);
+    const serviceIds = services.map((s) => s.serviceId);
+
     const employees = await this.reservationService.getAvailableEmployees(
-      serviceId as any,
+      serviceIds as any,
     );
     return { data: employees };
   }
 
   /**
    * Get available days for the next 30 days starting from a given date
+   * Podržava JEDAN ili VIŠE servisa - koristi "_" kao separator
+   * Podržava varijante: serviceId~variant=VariantName
+   * Primeri:
+   *   - Jedan servis:  /available-days/emp123/service456/2025-10-15
+   *   - Više servisa:  /available-days/emp123/service1_service2_service3/2025-10-15
+   *   - Sa varijantama: /available-days/emp123/service1~variant=LongHair_service2/2025-10-15
    */
   @OpenAPI({
     summary:
@@ -177,16 +210,61 @@ export class ReservationController {
     @Param('serviceId') serviceId: string,
     @Param('startDate') startDate: string,
   ) {
+    // Parse services with variants
+    const services = this.parseServicesFromUrl(serviceId);
+
+    console.log('services DAYS', services);
+
     const availableDays = await this.reservationService.getAvailableDays(
       employeeId as any,
-      serviceId as any,
+      services,
       startDate,
     );
     return { data: availableDays };
   }
 
   /**
+   * Get available days for editing an existing reservation
+   * Podržava JEDAN ili VIŠE servisa - koristi "_" kao separator
+   * Podržava varijante: serviceId~variant=VariantName
+   * Isključuje konflikte sa rezervacijom koja se edituje
+   * Primeri:
+   *   - Jedan servis:  /available-days-for-edit/emp123/service456/2025-10-15/reservationId123
+   *   - Više servisa:  /available-days-for-edit/emp123/service1_service2_service3/2025-10-15/reservationId123
+   */
+  @OpenAPI({
+    summary:
+      'Get available days for editing reservation (excludes current reservation from conflicts)',
+  })
+  @Get(
+    '/available-days-for-edit/:employeeId/:serviceId/:startDate/:reservationId',
+  )
+  public async getAvailableDaysForEdit(
+    @Param('employeeId') employeeId: string,
+    @Param('serviceId') serviceId: string,
+    @Param('startDate') startDate: string,
+    @Param('reservationId') reservationId: string,
+  ) {
+    // Parse services with variants
+    const services = this.parseServicesFromUrl(serviceId);
+
+    const availableDays = await this.reservationService.getAvailableDays(
+      employeeId as any,
+      services,
+      startDate,
+      reservationId as any,
+    );
+    return { data: availableDays };
+  }
+
+  /**
    * Get available time slots for an employee and date
+   * Podržava JEDAN ili VIŠE servisa - koristi "_" kao separator
+   * Podržava varijante: serviceId~variant=VariantName
+   * Primeri:
+   *   - Jedan servis:  /available-slots/emp123/service456/2025-10-15
+   *   - Više servisa:  /available-slots/emp123/service1_service2_service3/2025-10-15
+   *   - Sa varijantama: /available-slots/emp123/service1~variant=LongHair_service2~variant=FullColor/2025-10-15
    */
   @OpenAPI({ summary: 'Get available time slots for an employee and date' })
   @Get('/available-slots/:employeeId/:serviceId/:date')
@@ -195,10 +273,49 @@ export class ReservationController {
     @Param('serviceId') serviceId: string,
     @Param('date') date: string,
   ) {
+    // Parse services with variants
+    const services = this.parseServicesFromUrl(serviceId);
+
+    console.log('services SLOTS', services);
+
     const timeSlots = await this.reservationService.getAvailableTimeSlots(
       employeeId as any,
-      serviceId as any,
+      services,
       date,
+    );
+    return { data: timeSlots };
+  }
+
+  /**
+   * Get available time slots for editing an existing reservation
+   * Podržava JEDAN ili VIŠE servisa - koristi "_" kao separator
+   * Podržava varijante: serviceId~variant=VariantName
+   * Isključuje konflikte sa rezervacijom koja se edituje
+   * Primeri:
+   *   - Jedan servis:  /available-slots-for-edit/emp123/service456/2025-10-15/reservationId123
+   *   - Više servisa:  /available-slots-for-edit/emp123/service1_service2_service3/2025-10-15/reservationId123
+   */
+  @OpenAPI({
+    summary:
+      'Get available time slots for editing reservation (excludes current reservation from conflicts)',
+  })
+  @Get('/available-slots-for-edit/:employeeId/:serviceId/:date/:reservationId')
+  public async getAvailableTimeSlotsForEdit(
+    @Param('employeeId') employeeId: string,
+    @Param('serviceId') serviceId: string,
+    @Param('date') date: string,
+    @Param('reservationId') reservationId: string,
+  ) {
+    // Parse services with variants
+    const services = this.parseServicesFromUrl(serviceId);
+
+    console.log('services SLOTS (for edit)', services);
+
+    const timeSlots = await this.reservationService.getAvailableTimeSlots(
+      employeeId as any,
+      services,
+      date,
+      reservationId as any,
     );
     return { data: timeSlots };
   }
@@ -210,11 +327,11 @@ export class ReservationController {
   @Post('/create-flow')
   @ResponseSchema(FilterSingleReservationResponse)
   public async createReservationFlow(@Body() body: CreateReservationFlowBody) {
-    const { service, employee, startDateTime, user, userInfo } = body;
+    const { services, employee, startDateTime, user, userInfo } = body;
 
     const reservation =
       await this.reservationService.createReservationWithValidation({
-        service,
+        services,
         employee,
         startDateTime,
         user,
