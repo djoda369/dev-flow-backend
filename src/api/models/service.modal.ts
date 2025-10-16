@@ -78,6 +78,11 @@ export class Service extends Document {
   @IsOptional()
   @prop({ type: String, default: '' })
   public description?: string;
+
+  @Expose()
+  @IsNumber()
+  @prop({ type: Number, required: true, default: 0 })
+  public index!: number;
 }
 
 export const ServiceModel = getModelForClass(Service, {

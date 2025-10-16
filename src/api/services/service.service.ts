@@ -14,4 +14,21 @@ export class ServiceService extends CRUD<Service> {
       searchFields: ['name'],
     });
   }
+
+  /**
+   * Ažurira indekse servisa
+   * @param services - niz objekata sa _id i index poljima
+   */
+  public async updateIndexes(services: any[]): Promise<void> {
+    const updatePromises = services.map(({ _id, index }) => {
+      return this.model.updateOne({ _id }, { index });
+    });
+
+    await Promise.all(updatePromises);
+
+    // Proverimo da li su se ažurirali
+    for (const { id } of services) {
+      await this.model.findById(id);
+    }
+  }
 }

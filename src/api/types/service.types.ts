@@ -1,6 +1,12 @@
 import { OmitType } from '@nestjs/swagger';
-import { Exclude, Expose, Type } from 'class-transformer';
-import { IsOptional, ValidateNested } from 'class-validator';
+import { Exclude, Expose, Transform, Type } from 'class-transformer';
+import {
+  IsArray,
+  IsMongoId,
+  IsNumber,
+  IsOptional,
+  ValidateNested,
+} from 'class-validator';
 
 import { Category } from 'api/models/category.modal';
 import { Service } from 'api/models/service.modal';
@@ -50,4 +56,28 @@ export class FilterSingleServiceResponse {
   @ValidateNested()
   @Type(() => Service)
   data: Service;
+}
+
+/**
+ * Type za ažuriranje indeksa servisa
+ */
+export class ServiceIndexUpdate {
+  @Expose()
+  @IsMongoId()
+  id: string;
+
+  @Expose()
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsNumber({}, { each: false })
+  index: number;
+}
+
+/**
+ * Body za updateServiceIndexes endpoint
+ */
+export class UpdateServiceIndexesBody {
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ServiceIndexUpdate)
+  services: ServiceIndexUpdate[];
 }

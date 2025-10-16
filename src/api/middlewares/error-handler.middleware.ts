@@ -26,6 +26,18 @@ export class ErrorHandlerMiddleware implements ExpressErrorMiddlewareInterface {
       errors: error[`errors`] || [],
     });
 
+    // Logujemo detaljne informacije o grešci
+    this.log.error('Error details:', {
+      name: error.name,
+      message: error.message,
+      httpCode: error.httpCode,
+      errors: error[`errors`],
+      stack: error.stack,
+      requestBody: req.body,
+      requestUrl: req.url,
+      requestMethod: req.method,
+    });
+
     if (this.isProduction) {
       this.log.error(error.name, error.message);
     } else {

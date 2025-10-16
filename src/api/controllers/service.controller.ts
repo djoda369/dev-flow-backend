@@ -59,10 +59,17 @@ export class ServiceController {
     const { data: services, meta } = await this.serviceService.filter({
       limit,
       page,
-      sort,
+      sort: sort || 'index', // Default sort po index-u (ascending)
       filter,
       q,
-      populate: 'category',
+      populate: [
+        {
+          path: 'category',
+          populate: {
+            path: 'type',
+          },
+        },
+      ],
       Model: ServiceType,
     });
 
@@ -74,7 +81,14 @@ export class ServiceController {
   @ResponseSchema(FilterSingleServiceResponse)
   public async getSingleService(@Param('id') id: Ref<Service>) {
     const service = await this.serviceService.findOneById<ServiceType>(id, {
-      populate: 'category',
+      populate: [
+        {
+          path: 'category',
+          populate: {
+            path: 'type',
+          },
+        },
+      ],
       Model: ServiceType,
     });
 
@@ -83,7 +97,7 @@ export class ServiceController {
 
   @OpenAPI({ security: [{ bearerAuth: [] }] })
   @Authorized(Roles.ADMIN)
-  @Put('/:id')
+  @Put('/update-service/:id')
   @ResponseSchema(FilterSingleServiceResponse)
   public async updateService(
     @Param('id') id: Ref<Service>,
@@ -100,5 +114,13 @@ export class ServiceController {
   public async deleteService(@Param('id') id: Ref<Service>) {
     await this.serviceService.delete(id);
     return { message: 'Service deleted successfully' };
+  }
+
+  @OpenAPI({ security: [{ bearerAuth: [] }] })
+  @Authorized(Roles.ADMIN)
+  @Put('/update-service-indexes')
+  public async updateServiceIndexes(@Body() body: any[]) {
+    await this.serviceService.updateIndexes(body);
+    return { message: 'Service indexes updated successfully' };
   }
 }

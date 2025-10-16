@@ -58,9 +58,10 @@ export class CategoryController {
     const { data: categories, meta } = await this.categoryService.filter({
       limit,
       page,
-      sort,
+      sort: sort,
       filter,
       q,
+      populate: ['type'],
     });
 
     return { data: categories, meta };
@@ -74,6 +75,7 @@ export class CategoryController {
       filter: {
         _id: id,
       },
+      populate: ['type'],
     });
 
     return { data: category };
@@ -81,7 +83,7 @@ export class CategoryController {
 
   @OpenAPI({ security: [{ bearerAuth: [] }] })
   @Authorized(Roles.ADMIN)
-  @Put('/:id')
+  @Put('/update-category/:id')
   @ResponseSchema(FilterSingleCategoryResponse)
   public async updateCategory(
     @Param('id') id: Ref<Category>,
@@ -98,5 +100,13 @@ export class CategoryController {
   public async deleteCategory(@Param('id') id: Ref<Category>) {
     await this.categoryService.delete(id);
     return { message: 'Category deleted successfully' };
+  }
+
+  @OpenAPI({ security: [{ bearerAuth: [] }] })
+  @Authorized(Roles.ADMIN)
+  @Put('/update-category-indexes')
+  public async updateCategoryIndexes(@Body() body: any[]) {
+    await this.categoryService.updateIndexes(body);
+    return { message: 'Category indexes updated successfully' };
   }
 }

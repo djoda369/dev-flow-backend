@@ -1,12 +1,26 @@
 import { OmitType } from '@nestjs/swagger';
-import { Exclude, Type } from 'class-transformer';
-import { IsOptional, ValidateNested } from 'class-validator';
+import { Exclude, Expose, Transform, Type } from 'class-transformer';
+import {
+  IsArray,
+  IsMongoId,
+  IsNumber,
+  IsOptional,
+  ValidateNested,
+} from 'class-validator';
 
-import { Category, CategoryType } from 'api/models/category.modal';
+import { CategoryType } from 'api/models/category-type.model';
+import { Category } from 'api/models/category.modal';
 import { FilterMeta } from 'api/types/filter.types';
 
-// Export CategoryType enum for frontend use
-export { CategoryType };
+/**
+ * Category type sa populated type poljem
+ */
+export class CategoryWithType extends OmitType(Category, ['__v', 'type']) {
+  @Expose()
+  @ValidateNested()
+  @Type(() => CategoryType)
+  type: CategoryType;
+}
 
 /**
  * CREATE Body - izbacujemo `_id` i sve što ne želimo da korisnik menja (npr. sistemska polja).
@@ -45,4 +59,28 @@ export class FilterSingleCategoryResponse {
   @ValidateNested()
   @Type(() => Category)
   data: Category;
+}
+
+/**
+ * Type za ažuriranje indeksa kategorija
+ */
+export class CategoryIndexUpdate {
+  @Expose()
+  @IsMongoId()
+  id: string;
+
+  @Expose()
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsNumber({}, { each: false })
+  index: number;
+}
+
+/**
+ * Body za updateCategoryIndexes endpoint
+ */
+export class UpdateCategoryIndexesBody {
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CategoryIndexUpdate)
+  categories: CategoryIndexUpdate[];
 }

@@ -14,4 +14,21 @@ export class CategoryService extends CRUD<Category> {
       searchFields: ['name'],
     });
   }
+
+  /**
+   * Ažurira indekse kategorija
+   * @param categories - niz objekata sa id i index poljima
+   */
+  public async updateIndexes(categories: any[]): Promise<void> {
+    const updatePromises = categories.map(({ _id, index }) => {
+      return this.model.updateOne({ _id }, { index });
+    });
+
+    await Promise.all(updatePromises);
+
+    // Proverimo da li su se ažurirali
+    for (const { id } of categories) {
+      await this.model.findById(id);
+    }
+  }
 }

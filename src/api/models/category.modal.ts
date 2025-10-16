@@ -1,18 +1,13 @@
-import { getModelForClass, prop } from '@typegoose/typegoose';
-import { Expose } from 'class-transformer';
-import { IsEnum, IsString } from 'class-validator';
+import { Ref, getModelForClass, prop } from '@typegoose/typegoose';
+import { Expose, Transform } from 'class-transformer';
+import { IsMongoId, IsNumber, IsString } from 'class-validator';
+import { SchemaTypes } from 'mongoose';
 import { Container } from 'typedi';
 
 import { Document } from 'api/types/document.types';
+import { transformMongoId } from 'utils/class-transformers/transformMongoId';
 
-export enum CategoryType {
-  BARBER = 'Barber',
-  HAIR_REMOVAL = 'Hair removal',
-  FACE = 'Face',
-  MASSAGE = 'Massage',
-}
-
-export type CategoryTypeType = `${CategoryType}`;
+import { CategoryType } from './category-type.model';
 
 export class Category extends Document {
   @Expose()
@@ -26,14 +21,20 @@ export class Category extends Document {
   public image?: string;
 
   @Expose()
-  @IsEnum(CategoryType)
+  @IsMongoId()
+  @Transform(transformMongoId)
   @prop({
-    type: String,
-    enum: CategoryType,
+    type: () => SchemaTypes.ObjectId,
+    ref: () => CategoryType,
     required: true,
     index: true,
   })
-  public type!: CategoryTypeType;
+  public type!: Ref<CategoryType>;
+
+  @Expose()
+  @IsNumber()
+  @prop({ type: Number, required: true, default: 0 })
+  public index!: number;
 }
 
 export const CategoryModel = getModelForClass(Category, {

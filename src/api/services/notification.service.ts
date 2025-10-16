@@ -41,7 +41,7 @@ export class NotificationService extends CRUD<Notification> {
       const fullReservation = await this.reservationModel
         .findById(reservation._id)
         .populate('employee')
-        .populate('service')
+        .populate('services.service')
         .populate('user')
         .lean()
         .exec();
@@ -270,7 +270,7 @@ export class NotificationService extends CRUD<Notification> {
         path: 'reservation',
         populate: [
           { path: 'employee', select: 'name email phone' },
-          { path: 'service', select: 'name' },
+          { path: 'services.service', select: 'name' },
           { path: 'user', select: 'name email phone' },
         ],
       })
@@ -296,14 +296,19 @@ export class NotificationService extends CRUD<Notification> {
                   ).employee._id?.toString(),
                 }
               : null,
-            service: (notification.reservation as any).service
-              ? {
-                  ...(notification.reservation as any).service,
-                  _id: (
-                    notification.reservation as any
-                  ).service._id?.toString(),
-                }
-              : null,
+            services: (notification.reservation as any).services
+              ? (notification.reservation as any).services.map(
+                  (serviceItem: any) => ({
+                    ...serviceItem,
+                    service: serviceItem.service
+                      ? {
+                          ...serviceItem.service,
+                          _id: serviceItem.service._id?.toString(),
+                        }
+                      : null,
+                  }),
+                )
+              : [],
             user: (notification.reservation as any).user
               ? {
                   ...(notification.reservation as any).user,

@@ -830,6 +830,9 @@ export class ReservationService extends CRUD<Reservation> {
         path: 'services.service',
         populate: {
           path: 'category',
+          populate: {
+            path: 'type',
+          },
         },
       })
       .populate('user')
@@ -893,6 +896,9 @@ export class ReservationService extends CRUD<Reservation> {
         path: 'services.service',
         populate: {
           path: 'category',
+          populate: {
+            path: 'type',
+          },
         },
       })
       .populate('user')
@@ -954,6 +960,9 @@ export class ReservationService extends CRUD<Reservation> {
         path: 'services.service',
         populate: {
           path: 'category',
+          populate: {
+            path: 'type',
+          },
         },
       })
       .populate('user')
@@ -1016,6 +1025,9 @@ export class ReservationService extends CRUD<Reservation> {
         path: 'services.service',
         populate: {
           path: 'category',
+          populate: {
+            path: 'type',
+          },
         },
       })
       .populate('user')
@@ -1077,6 +1089,9 @@ export class ReservationService extends CRUD<Reservation> {
         path: 'services.service',
         populate: {
           path: 'category',
+          populate: {
+            path: 'type',
+          },
         },
       })
       .populate('user')
