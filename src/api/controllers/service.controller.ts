@@ -97,6 +97,14 @@ export class ServiceController {
 
   @OpenAPI({ security: [{ bearerAuth: [] }] })
   @Authorized(Roles.ADMIN)
+  @Put('/update-service-indexes')
+  public async updateServiceIndexes(@Body() body: any[]) {
+    await this.serviceService.updateIndexes(body);
+    return { message: 'Service indexes updated successfully' };
+  }
+
+  @OpenAPI({ security: [{ bearerAuth: [] }] })
+  @Authorized(Roles.ADMIN)
   @Put('/update-service/:id')
   @ResponseSchema(FilterSingleServiceResponse)
   public async updateService(
@@ -114,13 +122,5 @@ export class ServiceController {
   public async deleteService(@Param('id') id: Ref<Service>) {
     await this.serviceService.delete(id);
     return { message: 'Service deleted successfully' };
-  }
-
-  @OpenAPI({ security: [{ bearerAuth: [] }] })
-  @Authorized(Roles.ADMIN)
-  @Put('/update-service-indexes')
-  public async updateServiceIndexes(@Body() body: any[]) {
-    await this.serviceService.updateIndexes(body);
-    return { message: 'Service indexes updated successfully' };
   }
 }

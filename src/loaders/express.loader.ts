@@ -1,9 +1,9 @@
-import { Application } from 'express';
+import express, { Application } from 'express';
 import {
   MicroframeworkLoader,
   MicroframeworkSettings,
 } from 'microframework-w3tec';
-import { createExpressServer } from 'routing-controllers';
+import { useExpressServer } from 'routing-controllers';
 
 import { authorizationChecker } from 'auth/authorization-checker.auth';
 import { currentUserChecker } from 'auth/current-user-checker.auth';
@@ -17,7 +17,15 @@ export const expressLoader: MicroframeworkLoader = (
      * We create a new express server instance.
      * We could have also use useExpressServer here to attach controllers to an existing express instance.
      */
-    const expressApp: Application = createExpressServer({
+    // Create Express app with body parser configuration
+    const expressApp: Application = express();
+
+    // Configure body parser with increased limits for large payloads
+    expressApp.use(express.json({ limit: '50mb' }));
+    expressApp.use(express.urlencoded({ limit: '50mb', extended: true }));
+
+    // Configure routing-controllers
+    useExpressServer(expressApp, {
       cors: true,
       classTransformer: true,
       routePrefix: env.app.routePrefix,
