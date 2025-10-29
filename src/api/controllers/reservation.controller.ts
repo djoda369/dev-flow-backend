@@ -162,7 +162,7 @@ export class ReservationController {
         const [id, variantPart] = part.split('~variant=');
         return {
           serviceId: id.trim(),
-          variantTitle: variantPart.trim(),
+          variantTitle: decodeURIComponent(variantPart.trim()),
         };
       }
       return { serviceId: part.trim() };
@@ -212,8 +212,6 @@ export class ReservationController {
   ) {
     // Parse services with variants
     const services = this.parseServicesFromUrl(serviceId);
-
-    console.log('services DAYS', services);
 
     const availableDays = await this.reservationService.getAvailableDays(
       employeeId as any,
@@ -276,8 +274,6 @@ export class ReservationController {
     // Parse services with variants
     const services = this.parseServicesFromUrl(serviceId);
 
-    console.log('services SLOTS', services);
-
     const timeSlots = await this.reservationService.getAvailableTimeSlots(
       employeeId as any,
       services,
@@ -308,8 +304,6 @@ export class ReservationController {
   ) {
     // Parse services with variants
     const services = this.parseServicesFromUrl(serviceId);
-
-    console.log('services SLOTS (for edit)', services);
 
     const timeSlots = await this.reservationService.getAvailableTimeSlots(
       employeeId as any,

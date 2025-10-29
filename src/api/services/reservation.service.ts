@@ -19,12 +19,13 @@ import { localToUtc, nowInTimezone, utcToLocalIso } from 'utils/timezone';
 
 export class ReservationService extends CRUD<Reservation> {
   private eventEmitter: EventEmitter;
+  public serviceModel: Model<Service>;
 
   constructor(
     @Inject(Reservation.name)
     reservationModal: Model<Reservation>,
     @Inject(Service.name)
-    private serviceModel: Model<Service>,
+    serviceModel: Model<Service>,
     @Inject(User.name)
     private userModel: Model<User>,
     @Inject(EmployeeConfig.name)
@@ -35,6 +36,7 @@ export class ReservationService extends CRUD<Reservation> {
     super(Reservation, reservationModal, {
       searchFields: ['startDateTime', 'services'],
     });
+    this.serviceModel = serviceModel;
     this.eventEmitter = new EventEmitter();
   }
 
@@ -191,7 +193,7 @@ export class ReservationService extends CRUD<Reservation> {
 
       if (service.hasVariants && input.variantTitle) {
         const variant = service.variants.find(
-          (v) => v.title === input.variantTitle,
+          (v) => v.title.trim() === input.variantTitle.trim(),
         );
         if (!variant) {
           throw new Error(
@@ -641,7 +643,7 @@ export class ReservationService extends CRUD<Reservation> {
           );
         }
         const variant = serviceDoc.variants.find(
-          (v) => v.title === input.variantTitle,
+          (v) => v.title.trim() === input.variantTitle.trim(),
         );
         if (!variant) {
           throw new Error(
@@ -749,7 +751,7 @@ export class ReservationService extends CRUD<Reservation> {
           );
         }
         const variant = serviceDoc.variants.find(
-          (v) => v.title === input.variantTitle,
+          (v) => v.title.trim() === input.variantTitle.trim(),
         );
         if (!variant) {
           throw new Error(
