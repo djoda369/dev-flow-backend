@@ -77,6 +77,6 @@ export const env = {
     apiSecret: getOsEnv('MAILJET_SECERT'),
   },
   timezone: {
-    default: getOsEnvOptional('APP_TIMEZONE') || 'Europe/Belgrade',
+    default: getOsEnvOptional('APP_TIMEZONE') || 'Europe/Vienna',
   },
 };
