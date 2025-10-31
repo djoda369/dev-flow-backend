@@ -11,7 +11,14 @@ export class CategoryService extends CRUD<Category> {
   ) {
     super(Category, categoryModel, {
       // Definišemo polja po kojima će se vršiti pretraga (ako imamo implementirano).
-      searchFields: ['name'],
+      searchFields: [
+        'name',
+        'nameTranslations.en',
+        'nameTranslations.de',
+        'description',
+        'descriptionTranslations.en',
+        'descriptionTranslations.de',
+      ],
     });
   }
 

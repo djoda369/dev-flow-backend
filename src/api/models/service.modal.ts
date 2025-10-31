@@ -17,6 +17,23 @@ import { transformMongoId } from 'utils/class-transformers/transformMongoId';
 import { Category } from './category.modal';
 
 /**
+ * Translation interface for variant title
+ */
+export class VariantTitleTranslations {
+  @Expose()
+  @IsString()
+  @IsOptional()
+  @prop({ required: false })
+  public en?: string;
+
+  @Expose()
+  @IsString()
+  @IsOptional()
+  @prop({ required: false })
+  public de?: string;
+}
+
+/**
  * Ako ti treba da čuvaš i ID, možeš kreirati poseban sub-dokument (Price).
  * Npr: { title: 'Short', price: 500 }.
  */
@@ -25,6 +42,13 @@ export class Variant {
   @IsString()
   @prop({ required: true })
   public title: string; // npr: "Short Hair", "Long Hair"
+
+  @Expose()
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => VariantTitleTranslations)
+  @prop({ type: () => VariantTitleTranslations, required: false, _id: false })
+  public titleTranslations?: VariantTitleTranslations;
 
   @Expose()
   @IsNumber()
@@ -37,11 +61,52 @@ export class Variant {
   public duration: number; // minute
 }
 
+/**
+ * Translation interface for service name
+ */
+export class ServiceNameTranslations {
+  @Expose()
+  @IsString()
+  @IsOptional()
+  @prop({ required: false })
+  public en?: string;
+
+  @Expose()
+  @IsString()
+  @IsOptional()
+  @prop({ required: false })
+  public de?: string;
+}
+
+/**
+ * Translation interface for service description
+ */
+export class ServiceDescriptionTranslations {
+  @Expose()
+  @IsString()
+  @IsOptional()
+  @prop({ required: false })
+  public en?: string;
+
+  @Expose()
+  @IsString()
+  @IsOptional()
+  @prop({ required: false })
+  public de?: string;
+}
+
 export class Service extends Document {
   @Expose()
   @IsString()
   @prop({ type: String, required: true })
   public name: string;
+
+  @Expose()
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ServiceNameTranslations)
+  @prop({ type: () => ServiceNameTranslations, required: false, _id: false })
+  public nameTranslations?: ServiceNameTranslations;
 
   @Expose()
   @prop({ type: Boolean, default: false })
@@ -78,6 +143,17 @@ export class Service extends Document {
   @IsOptional()
   @prop({ type: String, default: '' })
   public description?: string;
+
+  @Expose()
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ServiceDescriptionTranslations)
+  @prop({
+    type: () => ServiceDescriptionTranslations,
+    required: false,
+    _id: false,
+  })
+  public descriptionTranslations?: ServiceDescriptionTranslations;
 
   @Expose()
   @IsNumber()

@@ -11,7 +11,17 @@ export class ServiceService extends CRUD<Service> {
   ) {
     super(Service, serviceModel, {
       // Definišemo polja po kojima će se vršiti pretraga (ako imamo implementirano).
-      searchFields: ['name'],
+      searchFields: [
+        'name',
+        'nameTranslations.en',
+        'nameTranslations.de',
+        'description',
+        'descriptionTranslations.en',
+        'descriptionTranslations.de',
+        'variants.title',
+        'variants.titleTranslations.en',
+        'variants.titleTranslations.de',
+      ],
     });
   }
 
