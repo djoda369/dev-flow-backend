@@ -80,6 +80,14 @@ export class PostForgotPassword {
   public email: string;
 }
 
+export class SetNewPasswordBody {
+  @IsString()
+  public userId: string;
+
+  @IsString()
+  public newPassword: string;
+}
+
 //* User Login
 export class LoginUserBody {
   @IsString()

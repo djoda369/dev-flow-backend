@@ -143,6 +143,7 @@ export class MailSerivce {
     const html = await readFile({
       path: path.join('src/utils/mail/templates/booking-confirmation.jade'),
       context: {
+        orderId: reservation._id,
         bookingTime,
         bookingDate,
         totalDuration,

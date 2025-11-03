@@ -27,6 +27,7 @@ import {
   LoginUserBody,
   LoginUserResponse,
   PostForgotPassword,
+  SetNewPasswordBody,
   // PutUserStatus,
   // SetUserPasswordBody,
   UpdateUserBody,
@@ -278,5 +279,25 @@ export class UserController {
     await this.mailService.sendForgotPasswordEmail(email, user._id);
 
     return {};
+  }
+
+  @Post('/set-new-password')
+  @ResponseSchema(null)
+  public async setNewPassword(@Body() body: SetNewPasswordBody) {
+    const { userId, newPassword } = body;
+
+    // Check if user exists
+    const user = await this.userService.findOne({ filter: { _id: userId } });
+    if (!user) throw new Error('User not found');
+
+    // Hash the new password
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
+
+    // Update the password
+    await this.userService.updateOneById(user._id, {
+      password: hashedPassword,
+    });
+
+    return { message: 'Password updated successfully' };
   }
 }
