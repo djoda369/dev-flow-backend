@@ -4,6 +4,7 @@ import { Ref } from '@typegoose/typegoose';
 import { Model } from 'mongoose';
 import { Inject } from 'typedi';
 
+import { BookedTime } from 'api/models/booked-time.model';
 import { EmployeeConfig } from 'api/models/employee-config.model';
 import { Reservation } from 'api/models/reservation.modal';
 import { Service } from 'api/models/service.modal';
@@ -32,6 +33,8 @@ export class ReservationService extends CRUD<Reservation> {
     private employeeConfigModel: Model<EmployeeConfig>,
     @Inject(WorkingHours.name)
     private workingHoursModel: Model<WorkingHours>,
+    @Inject(BookedTime.name)
+    private bookedTimeModel: Model<BookedTime>,
   ) {
     super(Reservation, reservationModal, {
       searchFields: ['startDateTime', 'services'],
@@ -175,6 +178,36 @@ export class ReservationService extends CRUD<Reservation> {
       startDateTime: utcToLocalIso(new Date(reservation.startDateTime)),
       endDateTime: utcToLocalIso(new Date(reservation.endDateTime)),
     };
+  }
+
+  /**
+   * Proverava da li se rezervacija preklapa sa BookedTime zapisima
+   */
+  private async checkBookedTimeConflicts(
+    startDateTime: Date,
+    endDateTime: Date,
+    employeeId: Ref<User>,
+  ): Promise<boolean> {
+    // Proveri BookedTime zapise za određenog zaposlenog ILI za sve zaposlene (employee = null)
+    const bookedTimeFilter: any = {
+      $or: [
+        {
+          employee: employeeId,
+          startDateTime: { $lt: endDateTime },
+          endDateTime: { $gt: startDateTime },
+        },
+        {
+          employee: null, // BookedTime za sve zaposlene blokira svakog zaposlenog
+          startDateTime: { $lt: endDateTime },
+          endDateTime: { $gt: startDateTime },
+        },
+      ],
+    };
+
+    const conflictingBookedTime =
+      await this.bookedTimeModel.findOne(bookedTimeFilter);
+
+    return !!conflictingBookedTime; // Vrati true ako postoji konflikt
   }
 
   /**
@@ -355,9 +388,23 @@ export class ReservationService extends CRUD<Reservation> {
         const existingReservationsCount =
           await this.model.countDocuments(filter);
 
-        // Simple heuristic: if there are more than 20 reservations in a day, consider it fully booked
+        // Count BookedTime zapise za ovog zaposlenog ili za sve zaposlene (employee = null)
+        const bookedTimeFilter: any = {
+          $or: [
+            { employee: employeeId },
+            { employee: null }, // BookedTime za sve zaposlene blokira svakog zaposlenog
+          ],
+          startDateTime: { $gte: startOfDayUtc, $lte: endOfDayUtc },
+        };
+
+        const existingBookedTimesCount =
+          await this.bookedTimeModel.countDocuments(bookedTimeFilter);
+
+        // Simple heuristic: if there are more than 20 reservations + booked times in a day, consider it fully booked
         // This is a quick check to avoid generating all time slots
-        if (existingReservationsCount >= 20) {
+        const totalBlockedCount =
+          existingReservationsCount + existingBookedTimesCount;
+        if (totalBlockedCount >= 20) {
           available = false;
           reason = 'Day is fully booked';
         }
@@ -445,6 +492,20 @@ export class ReservationService extends CRUD<Reservation> {
     const existingReservations = await this.model
       .find(reservationFilter)
       .select('startDateTime endDateTime totalDuration')
+      .lean();
+
+    // Get all BookedTime zapise za ovog zaposlenog ili za sve zaposlene (employee = null)
+    const bookedTimeFilter: any = {
+      $or: [
+        { employee: employeeId },
+        { employee: null }, // BookedTime za sve zaposlene blokira svakog zaposlenog
+      ],
+      startDateTime: { $gte: startOfDayUtc, $lte: endOfDayUtc },
+    };
+
+    const existingBookedTimes = await this.bookedTimeModel
+      .find(bookedTimeFilter)
+      .select('startDateTime endDateTime')
       .lean();
 
     // Use total service duration
@@ -541,23 +602,49 @@ export class ReservationService extends CRUD<Reservation> {
 
         // Check for conflicts with existing reservations
         if (available) {
-          const hasConflict = existingReservations.some((reservation) => {
-            const reservationStart = new Date(reservation.startDateTime);
-            const reservationEnd = new Date(reservation.endDateTime);
+          const hasReservationConflict = existingReservations.some(
+            (reservation) => {
+              const reservationStart = new Date(reservation.startDateTime);
+              const reservationEnd = new Date(reservation.endDateTime);
 
-            // Check if the new service time slot overlaps with existing reservation
-            // New slot: [slotDateTime, endSlotDateTime]
-            // Existing: [reservationStart, reservationEnd]
-            // Overlap if: slotStart < reservationEnd AND slotEnd > reservationStart
-            return (
-              slotDateTime < reservationEnd &&
-              endSlotDateTime > reservationStart
-            );
-          });
+              // Check if the new service time slot overlaps with existing reservation
+              // New slot: [slotDateTime, endSlotDateTime]
+              // Existing: [reservationStart, reservationEnd]
+              // Overlap if: slotStart < reservationEnd AND slotEnd > reservationStart
+              return (
+                slotDateTime < reservationEnd &&
+                endSlotDateTime > reservationStart
+              );
+            },
+          );
 
-          if (hasConflict) {
+          if (hasReservationConflict) {
             available = false;
             reason = 'Time slot conflicts with existing reservation';
+          }
+        }
+
+        // Check for conflicts with BookedTime zapisima
+        if (available) {
+          const hasBookedTimeConflict = existingBookedTimes.some(
+            (bookedTime) => {
+              const bookedTimeStart = new Date(bookedTime.startDateTime);
+              const bookedTimeEnd = new Date(bookedTime.endDateTime);
+
+              // Check if the new service time slot overlaps with BookedTime
+              // New slot: [slotDateTime, endSlotDateTime]
+              // Existing BookedTime: [bookedTimeStart, bookedTimeEnd]
+              // Overlap if: slotStart < bookedTimeEnd AND slotEnd > bookedTimeStart
+              return (
+                slotDateTime < bookedTimeEnd &&
+                endSlotDateTime > bookedTimeStart
+              );
+            },
+          );
+
+          if (hasBookedTimeConflict) {
+            available = false;
+            reason = 'Time slot conflicts with booked time';
           }
         }
 
@@ -672,7 +759,7 @@ export class ReservationService extends CRUD<Reservation> {
     const endDateTime = new Date(startDateTime);
     endDateTime.setMinutes(endDateTime.getMinutes() + totalDuration);
 
-    // Check if time slot is still available
+    // Check if time slot is still available (rezervacije)
     const conflictingReservation = await this.model.findOne({
       employee,
       $or: [
@@ -685,6 +772,17 @@ export class ReservationService extends CRUD<Reservation> {
 
     if (conflictingReservation) {
       throw new Error('Time slot is no longer available');
+    }
+
+    // Check if time slot conflicts with BookedTime
+    const hasBookedTimeConflict = await this.checkBookedTimeConflicts(
+      startDateTime,
+      endDateTime,
+      employee,
+    );
+
+    if (hasBookedTimeConflict) {
+      throw new Error('Time slot conflicts with booked time');
     }
 
     // Create reservation
@@ -812,6 +910,17 @@ export class ReservationService extends CRUD<Reservation> {
 
       if (conflictingReservation) {
         throw new Error('Time slot is no longer available');
+      }
+
+      // Check if time slot conflicts with BookedTime
+      const hasBookedTimeConflict = await this.checkBookedTimeConflicts(
+        startDateTime,
+        endDateTime,
+        employee,
+      );
+
+      if (hasBookedTimeConflict) {
+        throw new Error('Time slot conflicts with booked time');
       }
     }
 
