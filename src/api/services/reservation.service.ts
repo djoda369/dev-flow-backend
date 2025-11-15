@@ -15,12 +15,14 @@ import {
   AvailableEmployee,
   AvailableTimeSlot,
 } from 'api/types/reservation.types';
+import { Logger } from 'utils/logger';
 import { CRUD } from 'utils/models/CRUD';
 import { localToUtc, nowInTimezone, utcToLocalIso } from 'utils/timezone';
 
 export class ReservationService extends CRUD<Reservation> {
   private eventEmitter: EventEmitter;
   public serviceModel: Model<Service>;
+  private log: Logger;
 
   constructor(
     @Inject(Reservation.name)
@@ -41,6 +43,7 @@ export class ReservationService extends CRUD<Reservation> {
     });
     this.serviceModel = serviceModel;
     this.eventEmitter = new EventEmitter();
+    this.log = new Logger(__filename);
   }
 
   /**
@@ -702,11 +705,20 @@ export class ReservationService extends CRUD<Reservation> {
   }) {
     const { services: serviceInputs, employee, user, userInfo } = data;
 
+    this.log.info('reservation:create:startDateTimeInput', {
+      raw: data.startDateTime,
+      type: typeof data.startDateTime,
+    });
+
     // Convert local datetime to UTC if it's a string
     const startDateTime =
       typeof data.startDateTime === 'string'
         ? localToUtc(data.startDateTime)
         : data.startDateTime;
+
+    this.log.info('reservation:create:startDateTimeUtc', {
+      utc: startDateTime?.toISOString(),
+    });
 
     // Build services array with price, duration, and order
     const servicesData: any[] = [];
@@ -820,12 +832,25 @@ export class ReservationService extends CRUD<Reservation> {
   ) {
     const { services: serviceInputs, employee, user, userInfo, status } = data;
 
+    if (data.startDateTime !== undefined) {
+      this.log.info('reservation:update:startDateTimeInput', {
+        raw: data.startDateTime,
+        type: typeof data.startDateTime,
+      });
+    }
+
     // Convert local datetime to UTC if it's a string
     const startDateTime = data.startDateTime
       ? typeof data.startDateTime === 'string'
         ? localToUtc(data.startDateTime)
         : data.startDateTime
       : undefined;
+
+    if (startDateTime) {
+      this.log.info('reservation:update:startDateTimeUtc', {
+        utc: startDateTime.toISOString(),
+      });
+    }
 
     // Build services array with price, duration, and order
     const servicesData: any[] = [];

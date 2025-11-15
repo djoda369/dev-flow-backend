@@ -109,6 +109,7 @@ export class ReservationController {
     @Param('id') id: Ref<Reservation>,
     @Body() body: UpdateReservationBody,
   ) {
+    console.log('updateReservation -> body=', body);
     // Use updateReservationWithValidation which handles services properly
     await this.reservationService.updateReservationWithValidation(id, {
       services: body.services,
