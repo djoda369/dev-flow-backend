@@ -11,13 +11,20 @@ const log = new Logger(__filename);
  * @returns UTC Date object
  */
 export function localToUtc(
-  localDateTimeString: string,
+  localDateTimeInput: string | Date,
   timezone: string = env.timezone.default,
 ): Date {
+  const localDateTimeString =
+    typeof localDateTimeInput === 'string'
+      ? localDateTimeInput
+      : dayjs(localDateTimeInput).format('YYYY-MM-DDTHH:mm:ss');
+
   const utcDate = dayjs.tz(localDateTimeString, timezone).utc().toDate();
+
   log.info(
     `localToUtc -> input=${localDateTimeString}, timezone=${timezone}, utc=${utcDate.toISOString()}`,
   );
+
   return utcDate;
 }
 

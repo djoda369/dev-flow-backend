@@ -210,10 +210,7 @@ export class BookedTimeService extends CRUD<BookedTime> {
     } = data;
 
     // Konvertuj local datetime u UTC ako je string
-    const startDateTime =
-      typeof startDateTimeInput === 'string'
-        ? localToUtc(startDateTimeInput)
-        : startDateTimeInput;
+    const startDateTime = localToUtc(startDateTimeInput);
 
     // Izračunaj endDateTime
     const endDateTime = this.calculateEndDateTime(startDateTime, duration);
@@ -270,10 +267,7 @@ export class BookedTimeService extends CRUD<BookedTime> {
 
     // Ažuriraj polja ako su priložena
     if (data.startDateTime !== undefined) {
-      startDateTime =
-        typeof data.startDateTime === 'string'
-          ? localToUtc(data.startDateTime)
-          : data.startDateTime;
+      startDateTime = localToUtc(data.startDateTime);
     }
 
     if (data.duration !== undefined) {

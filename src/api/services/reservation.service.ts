@@ -711,10 +711,7 @@ export class ReservationService extends CRUD<Reservation> {
     });
 
     // Convert local datetime to UTC if it's a string
-    const startDateTime =
-      typeof data.startDateTime === 'string'
-        ? localToUtc(data.startDateTime)
-        : data.startDateTime;
+    const startDateTime = localToUtc(data.startDateTime);
 
     this.log.info('reservation:create:startDateTimeUtc', {
       utc: startDateTime?.toISOString(),
@@ -841,9 +838,7 @@ export class ReservationService extends CRUD<Reservation> {
 
     // Convert local datetime to UTC if it's a string
     const startDateTime = data.startDateTime
-      ? typeof data.startDateTime === 'string'
-        ? localToUtc(data.startDateTime)
-        : data.startDateTime
+      ? localToUtc(data.startDateTime)
       : undefined;
 
     if (startDateTime) {
