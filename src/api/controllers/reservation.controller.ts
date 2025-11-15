@@ -37,6 +37,7 @@ export class ReservationController {
   @Post('/')
   public async createReservation(@Body() body: CreateReservationBody) {
     // Use createReservationWithValidation which handles multiple services
+    console.log('createReservation -> body=', body);
     const reservation =
       await this.reservationService.createReservationWithValidation({
         services: body.services,

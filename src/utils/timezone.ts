@@ -1,5 +1,8 @@
 import dayjs from './dayjs';
 import { env } from '../env';
+import { Logger } from './logger';
+
+const log = new Logger(__filename);
 
 /**
  * Convert local datetime string to UTC Date object
@@ -11,7 +14,11 @@ export function localToUtc(
   localDateTimeString: string,
   timezone: string = env.timezone.default,
 ): Date {
-  return dayjs.tz(localDateTimeString, timezone).utc().toDate();
+  const utcDate = dayjs.tz(localDateTimeString, timezone).utc().toDate();
+  log.info(
+    `localToUtc -> input=${localDateTimeString}, timezone=${timezone}, utc=${utcDate.toISOString()}`,
+  );
+  return utcDate;
 }
 
 /**
