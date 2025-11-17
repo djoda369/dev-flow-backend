@@ -377,10 +377,11 @@ export class ReservationService extends CRUD<Reservation> {
         const startOfDayUtc = localToUtc(dayStartLocal);
         const endOfDayUtc = localToUtc(dayEndLocal);
 
-        // Count existing reservations for this day
+        // Count existing reservations for this day (exclude cancelled)
         const filter: any = {
           employee: employeeId,
           startDateTime: { $gte: startOfDayUtc, $lte: endOfDayUtc },
+          status: { $ne: 'cancelled' },
         };
 
         // Exclude specific reservation if editing
@@ -485,6 +486,7 @@ export class ReservationService extends CRUD<Reservation> {
     const reservationFilter: any = {
       employee: employeeId,
       startDateTime: { $gte: startOfDayUtc, $lte: endOfDayUtc },
+      status: { $ne: 'cancelled' },
     };
 
     // Exclude specific reservation if editing
@@ -768,9 +770,10 @@ export class ReservationService extends CRUD<Reservation> {
     const endDateTime = new Date(startDateTime);
     endDateTime.setMinutes(endDateTime.getMinutes() + totalDuration);
 
-    // Check if time slot is still available (rezervacije)
+    // Check if time slot is still available (rezervacije, exclude cancelled)
     const conflictingReservation = await this.model.findOne({
       employee,
+      status: { $ne: 'cancelled' },
       $or: [
         {
           startDateTime: { $lt: endDateTime },
@@ -916,10 +919,11 @@ export class ReservationService extends CRUD<Reservation> {
       updateData.startDateTime = startDateTime;
       updateData.endDateTime = endDateTime;
 
-      // Check if time slot is still available (excluding current reservation)
+      // Check if time slot is still available (excluding current reservation and cancelled)
       const conflictingReservation = await this.model.findOne({
         _id: { $ne: id },
         employee,
+        status: { $ne: 'cancelled' },
         $or: [
           {
             startDateTime: { $lt: endDateTime },

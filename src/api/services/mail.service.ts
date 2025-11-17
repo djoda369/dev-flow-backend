@@ -377,4 +377,266 @@ export class MailSerivce {
       return false;
     }
   }
+
+  public async sendEmployeeReservationNotification(
+    email: string,
+    reservation: any,
+  ): Promise<boolean> {
+    try {
+      this.log.info('Starting sendEmployeeReservationNotification', {
+        email,
+        reservationId: reservation._id,
+        startDateTime: reservation.startDateTime,
+        totalDuration: reservation.totalDuration,
+        totalPrice: reservation.totalPrice,
+        servicesCount: reservation.services?.length || 0,
+      });
+
+      // Validate input
+      if (!email) {
+        this.log.error('Email address is missing', {
+          reservationId: reservation._id,
+        });
+        return false;
+      }
+
+      if (!reservation) {
+        this.log.error('Reservation data is missing', { email });
+        return false;
+      }
+
+      // Format date and time from reservation
+      this.log.info('Formatting date and time', {
+        reservationId: reservation._id,
+        startDateTime: reservation.startDateTime,
+      });
+
+      const startDate = new Date(reservation.startDateTime);
+      if (isNaN(startDate.getTime())) {
+        this.log.error('Invalid startDateTime', {
+          reservationId: reservation._id,
+          startDateTime: reservation.startDateTime,
+        });
+        return false;
+      }
+
+      const bookingTime = startDate.toLocaleTimeString('de-DE', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      const bookingDate = startDate.toLocaleDateString('de-DE', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+      });
+
+      this.log.info('Date and time formatted', {
+        reservationId: reservation._id,
+        bookingTime,
+        bookingDate,
+      });
+
+      // Format total duration
+      const hours = Math.floor(reservation.totalDuration / 60);
+      const minutes = reservation.totalDuration % 60;
+      let totalDuration = '';
+      if (hours > 0 && minutes > 0) {
+        totalDuration = `${hours} Std. ${minutes} Min.`;
+      } else if (hours > 0) {
+        totalDuration = `${hours} Std.`;
+      } else {
+        totalDuration = `${minutes} Min.`;
+      }
+
+      // Get customer data from user or userInfo
+      let customerName = 'Unbekannt';
+      let customerEmail: string | undefined;
+      let customerPhone: string | undefined;
+
+      if (reservation.user) {
+        const user = reservation.user as any;
+        customerName = user.name || 'Unbekannt';
+        customerEmail = user.email;
+        customerPhone = user.phone;
+      } else if (reservation.userInfo) {
+        customerName = reservation.userInfo.name || 'Unbekannt';
+        customerEmail = reservation.userInfo.email;
+        customerPhone = reservation.userInfo.phone;
+      }
+
+      this.log.info('Customer data extracted', {
+        reservationId: reservation._id,
+        customerName,
+        customerEmail,
+        customerPhone,
+      });
+
+      // Build services array for template
+      this.log.info('Building services array', {
+        reservationId: reservation._id,
+        servicesCount: reservation.services?.length || 0,
+      });
+
+      const services = (reservation.services || []).map((serviceItem: any) => {
+        const service = serviceItem.service;
+        const serviceName = service?.name || 'Unknown Service';
+        let details = '';
+
+        // Add variant information if exists
+        if (serviceItem.variantTitle) {
+          details = serviceItem.variantTitle;
+        }
+
+        // Add duration if provided separately (fallback)
+        if (!details && serviceItem.duration) {
+          const serviceHours = Math.floor(serviceItem.duration / 60);
+          const serviceMinutes = serviceItem.duration % 60;
+          if (serviceHours > 0 && serviceMinutes > 0) {
+            details = `${serviceHours} Std. ${serviceMinutes} Min.`;
+          } else if (serviceHours > 0) {
+            details = `${serviceHours} Std.`;
+          } else {
+            details = `${serviceMinutes} Min.`;
+          }
+        }
+
+        return {
+          name: serviceName,
+          details: details,
+          price: serviceItem.price,
+        };
+      });
+
+      this.log.info('Services array built', {
+        reservationId: reservation._id,
+        services: services.map((s) => ({
+          name: s.name,
+          price: s.price,
+        })),
+      });
+
+      // Render email template
+      const templatePath = this.getTemplatePath(
+        'employee-reservation-notification.jade',
+      );
+      this.log.info('Rendering email template', {
+        reservationId: reservation._id,
+        templatePath,
+      });
+
+      const html = await readFile({
+        path: templatePath,
+        context: {
+          bookingTime,
+          bookingDate,
+          totalDuration,
+          customerName,
+          customerEmail,
+          customerPhone,
+          services,
+          totalAmount: reservation.totalPrice,
+        },
+      });
+
+      this.log.info('Email template rendered successfully', {
+        reservationId: reservation._id,
+        htmlLength: html?.length || 0,
+      });
+
+      // Send email via Mailjet
+      this.log.info('Sending email via Mailjet', {
+        reservationId: reservation._id,
+        recipientEmail: email,
+        fromEmail: 'noreply@backstagefriseur.at',
+        subject: 'Neue Reservierung - Backstage Friseur',
+      });
+
+      const resp = await this.mailjet
+        .post('send', { version: 'v3.1' })
+        .request({
+          Messages: [
+            {
+              From: {
+                Email: 'noreply@backstagefriseur.at',
+                Name: 'Backstage Friseur',
+              },
+              To: [{ Email: email }],
+              Subject: 'Neue Reservierung - Backstage Friseur',
+              HTMLPart: html,
+              TextPart: `Sie haben eine neue Reservierung am ${bookingDate} um ${bookingTime}.`,
+              ReplyTo: {
+                Email: 'backstagefriseur@gmail.com',
+                Name: 'Backstage Friseur Support',
+              },
+            },
+          ],
+        });
+
+      const info = resp.body;
+      const status = info?.Messages?.[0]?.Status;
+      const firstTo = info?.Messages?.[0]?.To?.[0];
+
+      this.log.info('Mailjet response received', {
+        reservationId: reservation._id,
+        recipientEmail: email,
+        status,
+        messageId: firstTo?.MessageID,
+        messageUuid: firstTo?.MessageUUID,
+        messageHref: firstTo?.MessageHref,
+        fullResponse: JSON.stringify(info, null, 2),
+      });
+
+      if (status === 'success') {
+        this.log.info(
+          'Employee reservation notification email sent successfully',
+          {
+            reservationId: reservation._id,
+            recipientEmail: email,
+            messageId: firstTo?.MessageID,
+          },
+        );
+        return true;
+      } else {
+        this.log.warn('Mailjet returned non-success status', {
+          reservationId: reservation._id,
+          recipientEmail: email,
+          status,
+          response: info,
+        });
+        return false;
+      }
+    } catch (err: any) {
+      this.log.error('Error sending employee reservation notification email', {
+        reservationId: reservation._id,
+        email,
+        error: {
+          message: err?.message,
+          stack: err?.stack,
+          statusCode: err?.statusCode,
+          statusText: err?.statusText,
+          response: err?.response
+            ? {
+                status: err.response.status,
+                statusText: err.response.statusText,
+                data: err.response.data,
+                body: err.response.body,
+              }
+            : undefined,
+          body: err?.response?.body,
+        },
+      });
+
+      // Log full error details for debugging
+      if (err?.response?.body) {
+        this.log.error('Mailjet error response body', {
+          reservationId: reservation._id,
+          email,
+          errorBody: JSON.stringify(err.response.body, null, 2),
+        });
+      }
+
+      // Don't throw - we don't want email failures to break reservation flow
+      return false;
+    }
+  }
 }

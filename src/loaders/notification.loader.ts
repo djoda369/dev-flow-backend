@@ -37,55 +37,50 @@ export const notificationLoader: MicroframeworkLoader = () => {
           reservationId: data.reservation._id,
         });
 
+        // Get full reservation data for email (needed for template rendering)
+        // This is used by both customer and employee email notifications
+        const fullReservation = await reservationService.findOneWithPopulate(
+          data.reservation._id,
+        );
+
+        if (!fullReservation) {
+          log.error('Could not load full reservation data for email', {
+            reservationId: data.reservation._id,
+          });
+          return;
+        }
+
         // Send booking confirmation email
         try {
           log.info('Starting to send booking confirmation email', {
-            reservationId: data.reservation._id,
-            hasUser: !!data.reservation.user,
-            hasUserInfo: !!data.reservation.userInfo,
-          });
-
-          // Get full reservation data for email (needed for template rendering)
-          const fullReservation = await reservationService.findOneWithPopulate(
-            data.reservation._id,
-          );
-
-          if (!fullReservation) {
-            log.error('Could not load full reservation data for email', {
-              reservationId: data.reservation._id,
-            });
-            return;
-          }
-
-          log.info('Full reservation data loaded', {
             reservationId: data.reservation._id,
             hasUser: !!fullReservation.user,
             hasUserInfo: !!fullReservation.userInfo,
           });
 
-          // Get email from reservation (user or userInfo)
+          // Get email from reservation - always prioritize userInfo first
           let recipientEmail: string | null = null;
 
-          // Try to get email from populated user first
-          if (fullReservation.user) {
+          // Always try userInfo first (the email that user entered)
+          if (fullReservation.userInfo?.email) {
+            recipientEmail = fullReservation.userInfo.email;
+            log.info('Email found from userInfo (prioritized)', {
+              reservationId: data.reservation._id,
+              email: recipientEmail,
+            });
+          }
+
+          // Fallback to user email only if userInfo doesn't have email
+          if (!recipientEmail && fullReservation.user) {
             const user = fullReservation.user as any;
             if (user.email) {
               recipientEmail = user.email;
-              log.info('Email found from registered user', {
+              log.info('Email found from registered user (fallback)', {
                 reservationId: data.reservation._id,
                 email: recipientEmail,
                 userId: user._id,
               });
             }
-          }
-
-          // If no email from user, try userInfo
-          if (!recipientEmail && fullReservation.userInfo?.email) {
-            recipientEmail = fullReservation.userInfo.email;
-            log.info('Email found from guest userInfo', {
-              reservationId: data.reservation._id,
-              email: recipientEmail,
-            });
           }
 
           if (!recipientEmail) {
@@ -124,6 +119,89 @@ export const notificationLoader: MicroframeworkLoader = () => {
           log.error('Error sending booking confirmation email', {
             reservationId: data.reservation._id,
             error: emailError,
+          });
+          // Don't throw - we don't want email failures to break the flow
+        }
+
+        // Send employee notification email
+        try {
+          log.info('Starting to send employee notification email', {
+            reservationId: data.reservation._id,
+            hasEmployee: !!fullReservation.employee,
+          });
+
+          // Get employee email from populated employee
+          let employeeEmail: string | null = null;
+
+          if (fullReservation.employee) {
+            const employee = fullReservation.employee as any;
+            if (employee.email) {
+              employeeEmail = employee.email;
+              log.info('Employee email found', {
+                reservationId: data.reservation._id,
+                email: employeeEmail,
+                employeeId: employee._id,
+              });
+            }
+          }
+
+          // Send email to employee if email exists
+          if (employeeEmail) {
+            log.info('Sending employee notification email', {
+              reservationId: data.reservation._id,
+              email: employeeEmail,
+            });
+
+            const employeeEmailSent =
+              await mailService.sendEmployeeReservationNotification(
+                employeeEmail,
+                fullReservation,
+              );
+
+            if (employeeEmailSent) {
+              log.info('Employee notification email sent successfully', {
+                reservationId: data.reservation._id,
+                email: employeeEmail,
+              });
+            } else {
+              log.warn('Employee notification email failed to send', {
+                reservationId: data.reservation._id,
+                email: employeeEmail,
+              });
+            }
+          } else {
+            log.warn('No employee email found for reservation', {
+              reservationId: data.reservation._id,
+              hasEmployee: !!fullReservation.employee,
+            });
+          }
+
+          // Also send email to backstagefriseur@gmail.com
+          log.info('Sending notification email to backstagefriseur@gmail.com', {
+            reservationId: data.reservation._id,
+          });
+
+          const adminEmailSent =
+            await mailService.sendEmployeeReservationNotification(
+              'backstagefriseur@gmail.com',
+              fullReservation,
+            );
+
+          if (adminEmailSent) {
+            log.info('Admin notification email sent successfully', {
+              reservationId: data.reservation._id,
+              email: 'backstagefriseur@gmail.com',
+            });
+          } else {
+            log.warn('Admin notification email failed to send', {
+              reservationId: data.reservation._id,
+              email: 'backstagefriseur@gmail.com',
+            });
+          }
+        } catch (employeeEmailError) {
+          log.error('Error sending employee notification email', {
+            reservationId: data.reservation._id,
+            error: employeeEmailError,
           });
           // Don't throw - we don't want email failures to break the flow
         }
