@@ -1,6 +1,7 @@
 import { Ref } from '@typegoose/typegoose';
 import bcrypt from 'bcryptjs';
 import { plainToInstance } from 'class-transformer';
+import { Model } from 'mongoose';
 import {
   Authorized,
   Body,
@@ -13,7 +14,10 @@ import {
   QueryParams,
 } from 'routing-controllers';
 import { OpenAPI, ResponseSchema } from 'routing-controllers-openapi';
+import { Inject } from 'typedi';
 
+import { BookedTime } from 'api/models/booked-time.model';
+import { Reservation } from 'api/models/reservation.modal';
 import { Roles, User } from 'api/models/user.model';
 import { EmployeeConfigService } from 'api/services/employee-config.service';
 import { MailSerivce } from 'api/services/mail.service';
@@ -40,6 +44,10 @@ export class UserController {
     private userService: UserService,
     private mailService: MailSerivce,
     private employeeConfigService: EmployeeConfigService,
+    @Inject(Reservation.name)
+    private reservationModel: Model<Reservation>,
+    @Inject(BookedTime.name)
+    private bookedTimeModel: Model<BookedTime>,
   ) {}
 
   @OpenAPI({ security: [{ bearerAuth: [] }] })
@@ -242,10 +250,38 @@ export class UserController {
       throw new Error('User not found');
     }
 
-    // If the user is an employee, delete their employee config first
+    // If the user is an employee, check for future reservations and booked times
     if (user.role === Roles.EMPLOYEE) {
+      const employeeIdStr = String(id);
+      const now = new Date();
+
+      // Proveri da li postoje buduće rezervacije sa ovim employee ID-jem
+      const futureReservations = await this.reservationModel.countDocuments({
+        employee: employeeIdStr,
+        startDateTime: { $gt: now },
+      });
+
+      if (futureReservations > 0) {
+        throw new Error(
+          `Cannot delete employee: ${futureReservations} future reservation(s) exist with this employee ID`,
+        );
+      }
+
+      // Proveri da li postoje budući booked-times sa ovim employee ID-jem
+      const futureBookedTimes = await this.bookedTimeModel.countDocuments({
+        employee: employeeIdStr,
+        startDateTime: { $gt: now },
+      });
+
+      if (futureBookedTimes > 0) {
+        throw new Error(
+          `Cannot delete employee: ${futureBookedTimes} future booked time(s) exist with this employee ID`,
+        );
+      }
+
+      // Ako nema budućih rezervacija ili booked-times, obriši employee config
       try {
-        await this.employeeConfigService.deleteByEmployeeId(id.toString());
+        await this.employeeConfigService.deleteByEmployeeId(employeeIdStr);
       } catch (error) {
         // Log the error but don't fail user deletion if employee config doesn't exist
         console.warn('Employee config not found or already deleted:', error);

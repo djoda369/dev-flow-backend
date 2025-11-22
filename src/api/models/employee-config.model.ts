@@ -141,6 +141,20 @@ export class EmployeeConfig extends Document {
   @IsBoolean()
   @prop({ type: Boolean, default: true })
   public followsSalonHours: boolean;
+
+  // Employee color (hex value) for displaying in calendar
+  @Expose()
+  @IsOptional()
+  @IsString()
+  @prop({ type: String, required: false, default: '#5d4037' })
+  public employeeColor?: string;
+
+  // Employee color for blocked time (hex value) - mix between employee color and gray
+  @Expose()
+  @IsOptional()
+  @IsString()
+  @prop({ type: String, required: false, default: '#7d6d5f' })
+  public employeeColorForBlockedTime?: string;
 }
 
 export const EmployeeConfigModel = getModelForClass(EmployeeConfig);

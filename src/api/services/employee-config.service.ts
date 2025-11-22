@@ -96,6 +96,8 @@ export class EmployeeConfigService extends CRUD<EmployeeConfig> {
       salonWorkingHours: salonHoursId,
       followsSalonHours:
         customFollowsSalonHours !== undefined ? customFollowsSalonHours : true,
+      employeeColor: '#5d4037', // Default brown color
+      employeeColorForBlockedTime: '#7d6d5f', // Default mix between brown and gray
     });
 
     return config.toObject() as EmployeeConfig;

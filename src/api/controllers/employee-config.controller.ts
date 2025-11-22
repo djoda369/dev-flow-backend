@@ -99,6 +99,10 @@ export class EmployeeConfigController {
     if (body.dateExceptions) updates.dateExceptions = body.dateExceptions;
     if (body.followsSalonHours !== undefined)
       updates.followsSalonHours = body.followsSalonHours;
+    if (body.employeeColor !== undefined)
+      updates.employeeColor = body.employeeColor;
+    if (body.employeeColorForBlockedTime !== undefined)
+      updates.employeeColorForBlockedTime = body.employeeColorForBlockedTime;
 
     await this.service.updateOneById(current._id, updates);
     const data = await this.service.findOneById(current._id);

@@ -105,6 +105,16 @@ export class CreateEmployeeConfigBody {
   @IsOptional()
   @IsBoolean()
   public followsSalonHours?: boolean;
+
+  @Expose()
+  @IsOptional()
+  @IsString()
+  public employeeColor?: string;
+
+  @Expose()
+  @IsOptional()
+  @IsString()
+  public employeeColorForBlockedTime?: string;
 }
 
 export class UpdateEmployeeConfigBody {
@@ -126,6 +136,16 @@ export class UpdateEmployeeConfigBody {
   @IsOptional()
   @IsBoolean()
   public followsSalonHours?: boolean;
+
+  @Expose()
+  @IsOptional()
+  @IsString()
+  public employeeColor?: string;
+
+  @Expose()
+  @IsOptional()
+  @IsString()
+  public employeeColorForBlockedTime?: string;
 }
 
 export class AddEmployeeExceptionBody {
