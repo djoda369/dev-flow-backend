@@ -277,6 +277,9 @@ export class MailSerivce {
         subject: 'Ihre Buchungsbestätigung - Backstage Friseur',
       });
 
+      // Add unique identifier to subject to prevent email threading
+      const uniqueSubject = `Ihre Buchungsbestätigung - Backstage Friseur [${reservation._id}]`;
+
       const resp = await this.mailjet
         .post('send', { version: 'v3.1' })
         .request({
@@ -287,12 +290,15 @@ export class MailSerivce {
                 Name: 'Backstage Friseur',
               },
               To: [{ Email: recipientEmail }],
-              Subject: 'Ihre Buchungsbestätigung - Backstage Friseur',
+              Subject: uniqueSubject,
               HTMLPart: html,
               TextPart: `Ihre Buchung ist am ${bookingDate} um ${bookingTime} bestätigt.`,
               ReplyTo: {
                 Email: 'backstagefriseur@gmail.com',
                 Name: 'Backstage Friseur Support',
+              },
+              Headers: {
+                'X-Entity-Ref-ID': String(reservation._id),
               },
             },
           ],
@@ -551,6 +557,9 @@ export class MailSerivce {
         subject: 'Neue Reservierung - Backstage Friseur',
       });
 
+      // Add unique identifier to subject to prevent email threading
+      const uniqueSubject = `Neue Reservierung - Backstage Friseur [${reservation._id}]`;
+
       const resp = await this.mailjet
         .post('send', { version: 'v3.1' })
         .request({
@@ -561,12 +570,15 @@ export class MailSerivce {
                 Name: 'Backstage Friseur',
               },
               To: [{ Email: email }],
-              Subject: 'Neue Reservierung - Backstage Friseur',
+              Subject: uniqueSubject,
               HTMLPart: html,
               TextPart: `Sie haben eine neue Reservierung am ${bookingDate} um ${bookingTime}.`,
               ReplyTo: {
                 Email: 'backstagefriseur@gmail.com',
                 Name: 'Backstage Friseur Support',
+              },
+              Headers: {
+                'X-Entity-Ref-ID': String(reservation._id),
               },
             },
           ],

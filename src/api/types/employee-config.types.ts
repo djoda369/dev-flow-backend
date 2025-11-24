@@ -79,6 +79,20 @@ export class EmployeeDateExceptionDTO {
   @IsOptional()
   @IsString()
   public reason?: string;
+
+  @Expose()
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1439)
+  public startMinutes?: number;
+
+  @Expose()
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1439)
+  public endMinutes?: number;
 }
 
 // Request bodies

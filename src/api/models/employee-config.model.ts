@@ -75,7 +75,7 @@ export class EmployeeDaySchedule {
 }
 
 export class EmployeeDateException {
-  // Specific date when employee is not available
+  // Specific date when employee has exception
   @Expose()
   @Type(() => Date)
   @IsDate()
@@ -92,6 +92,24 @@ export class EmployeeDateException {
   @IsString()
   @prop({ type: String, required: false })
   public reason?: string; // e.g., "vacation", "sick leave", "training"
+
+  // Custom working hours for this specific date (in minutes since midnight)
+  // If provided, these override the regular weekly schedule for this date
+  @Expose()
+  @IsInt()
+  @Min(0)
+  @Max(1439)
+  @IsOptional()
+  @prop({ type: Number, required: false })
+  public startMinutes?: number;
+
+  @Expose()
+  @IsInt()
+  @Min(0)
+  @Max(1439)
+  @IsOptional()
+  @prop({ type: Number, required: false })
+  public endMinutes?: number;
 }
 
 @modelOptions({ schemaOptions: { timestamps: true } })

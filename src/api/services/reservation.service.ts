@@ -6,6 +6,7 @@ import { Inject } from 'typedi';
 
 import { BookedTime } from 'api/models/booked-time.model';
 import { EmployeeConfig } from 'api/models/employee-config.model';
+import { Notification } from 'api/models/notification.model';
 import { Reservation } from 'api/models/reservation.modal';
 import { Service } from 'api/models/service.modal';
 import { User } from 'api/models/user.model';
@@ -37,6 +38,8 @@ export class ReservationService extends CRUD<Reservation> {
     private workingHoursModel: Model<WorkingHours>,
     @Inject(BookedTime.name)
     private bookedTimeModel: Model<BookedTime>,
+    @Inject(Notification.name)
+    private notificationModel: Model<Notification>,
   ) {
     super(Reservation, reservationModal, {
       searchFields: ['startDateTime', 'services'],
@@ -166,7 +169,17 @@ export class ReservationService extends CRUD<Reservation> {
       isEmployeeChanged: false,
     });
 
-    // Then delete
+    // Delete all notifications related to this reservation
+    const deletedNotifications = await this.notificationModel.deleteMany({
+      reservation: id,
+    });
+
+    this.log.info('Deleted notifications for reservation', {
+      reservationId: id,
+      deletedCount: deletedNotifications.deletedCount,
+    });
+
+    // Then delete the reservation
     return await super.delete(id);
   }
 
@@ -331,8 +344,8 @@ export class ReservationService extends CRUD<Reservation> {
           currentDate.toDateString(),
       );
 
-      // Check if it's an employee exception day
-      const isEmployeeException = employeeConfig.dateExceptions?.some(
+      // Check if it's an employee exception day and get the exception
+      const employeeException = employeeConfig.dateExceptions?.find(
         (exception) =>
           new Date(exception.date).toDateString() ===
           currentDate.toDateString(),
@@ -352,8 +365,26 @@ export class ReservationService extends CRUD<Reservation> {
         }
       }
 
+      // Check employee exceptions first
+      if (available && employeeException) {
+        if (employeeException.unavailable) {
+          available = false;
+          reason =
+            employeeException.reason || 'Employee has exception on this date';
+        }
+        // If exception has custom hours, they will be used instead of regular schedule
+        // This is handled in the time slots check below
+      }
+
       // Check employee working hours (if employee doesn't follow salon hours)
-      if (available && !employeeConfig.followsSalonHours) {
+      // Only check regular schedule if no exception with custom hours exists
+      if (
+        available &&
+        !employeeConfig.followsSalonHours &&
+        (!employeeException ||
+          !employeeException.startMinutes ||
+          !employeeException.endMinutes)
+      ) {
         const employeeDayHours = employeeConfig.weeklySchedule.find(
           (day) => day.day === dayName,
         );
@@ -361,12 +392,6 @@ export class ReservationService extends CRUD<Reservation> {
           available = false;
           reason = 'Employee is not working on this day';
         }
-      }
-
-      // Check employee exceptions
-      if (available && isEmployeeException) {
-        available = false;
-        reason = 'Employee has exception on this date';
       }
 
       // If day is potentially available, check if there are any available time slots
@@ -470,8 +495,8 @@ export class ReservationService extends CRUD<Reservation> {
         new Date(exception.date).toDateString() === targetDate.toDateString(),
     );
 
-    // Check if it's an employee exception day
-    const isEmployeeException = employeeConfig.dateExceptions?.some(
+    // Check if it's an employee exception day and get the exception
+    const employeeException = employeeConfig.dateExceptions?.find(
       (exception) =>
         new Date(exception.date).toDateString() === targetDate.toDateString(),
     );
@@ -576,8 +601,38 @@ export class ReservationService extends CRUD<Reservation> {
           }
         }
 
-        // Check employee working hours
-        if (available && !employeeConfig.followsSalonHours) {
+        // Check employee exceptions first
+        if (available && employeeException) {
+          if (employeeException.unavailable) {
+            available = false;
+            reason =
+              employeeException.reason || 'Employee has exception on this date';
+          } else if (
+            employeeException.startMinutes !== undefined &&
+            employeeException.endMinutes !== undefined
+          ) {
+            // Use custom hours from exception
+            const currentMinutes = hour * 60 + minute;
+            if (
+              currentMinutes < employeeException.startMinutes ||
+              currentMinutes >= employeeException.endMinutes
+            ) {
+              available = false;
+              reason = 'Outside employee working hours (exception day)';
+            }
+          }
+        }
+
+        // Check employee working hours (if employee doesn't follow salon hours)
+        // Only check regular schedule if no exception with custom hours exists
+        if (
+          available &&
+          !employeeConfig.followsSalonHours &&
+          (!employeeException ||
+            employeeException.unavailable ||
+            employeeException.startMinutes === undefined ||
+            employeeException.endMinutes === undefined)
+        ) {
           const employeeDayHours = employeeConfig.weeklySchedule.find(
             (day) => day.day === dayName,
           );
@@ -597,12 +652,6 @@ export class ReservationService extends CRUD<Reservation> {
               reason = 'Outside employee working hours';
             }
           }
-        }
-
-        // Check employee exceptions
-        if (available && isEmployeeException) {
-          available = false;
-          reason = 'Employee has exception on this date';
         }
 
         // Check for conflicts with existing reservations
