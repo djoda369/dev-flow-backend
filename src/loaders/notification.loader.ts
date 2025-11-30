@@ -146,35 +146,36 @@ export const notificationLoader: MicroframeworkLoader = () => {
           }
 
           // Send email to employee if email exists
-          if (employeeEmail) {
-            log.info('Sending employee notification email', {
-              reservationId: data.reservation._id,
-              email: employeeEmail,
-            });
+          // COMMENTED OUT: Employee emails are disabled
+          // if (employeeEmail) {
+          //   log.info('Sending employee notification email', {
+          //     reservationId: data.reservation._id,
+          //     email: employeeEmail,
+          //   });
 
-            const employeeEmailSent =
-              await mailService.sendEmployeeReservationNotification(
-                employeeEmail,
-                fullReservation,
-              );
+          //   const employeeEmailSent =
+          //     await mailService.sendEmployeeReservationNotification(
+          //       employeeEmail,
+          //       fullReservation,
+          //     );
 
-            if (employeeEmailSent) {
-              log.info('Employee notification email sent successfully', {
-                reservationId: data.reservation._id,
-                email: employeeEmail,
-              });
-            } else {
-              log.warn('Employee notification email failed to send', {
-                reservationId: data.reservation._id,
-                email: employeeEmail,
-              });
-            }
-          } else {
-            log.warn('No employee email found for reservation', {
-              reservationId: data.reservation._id,
-              hasEmployee: !!fullReservation.employee,
-            });
-          }
+          //   if (employeeEmailSent) {
+          //     log.info('Employee notification email sent successfully', {
+          //       reservationId: data.reservation._id,
+          //       email: employeeEmail,
+          //     });
+          //   } else {
+          //     log.warn('Employee notification email failed to send', {
+          //       reservationId: data.reservation._id,
+          //       email: employeeEmail,
+          //     });
+          //   }
+          // } else {
+          //   log.warn('No employee email found for reservation', {
+          //     reservationId: data.reservation._id,
+          //     hasEmployee: !!fullReservation.employee,
+          //   });
+          // }
 
           // Also send email to backstagefriseur@gmail.com
           log.info('Sending notification email to backstagefriseur@gmail.com', {

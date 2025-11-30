@@ -220,6 +220,10 @@ html(lang='de')
               .customer-info
                 span.customer-info-label Telefon:
                 span.customer-info-value #{customerPhone}
+            if employeeName
+              .customer-info
+                span.customer-info-label Mitarbeiter:
+                span.customer-info-value #{employeeName}
           if services && services.length > 0
             .booking-title(style='margin-top: 25px; margin-bottom: 15px;') Services
             each service in services

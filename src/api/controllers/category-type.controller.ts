@@ -98,6 +98,17 @@ export class CategoryTypeController {
   @Delete('/:id')
   @ResponseSchema(FilterSingleCategoryTypeResponse)
   public async deleteCategoryType(@Param('id') id: Ref<CategoryType>) {
+    // Proveri da li postoje kategorije vezane za ovaj category type
+    const hasCategories = await this.categoryTypeService.hasLinkedCategories(
+      id.toString(),
+    );
+
+    if (hasCategories) {
+      throw new Error(
+        'Cannot delete category type: There are categories linked to this category type. Please remove or reassign the categories first.',
+      );
+    }
+
     await this.categoryTypeService.delete(id);
     return { message: 'Category type deleted successfully' };
   }

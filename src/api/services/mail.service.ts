@@ -470,6 +470,12 @@ export class MailSerivce {
         customerPhone = reservation.userInfo.phone;
       }
 
+      // Get employee name
+      const employeeName =
+        (reservation.employee as any)?.name ||
+        reservation.employee?.name ||
+        'Unbekannt';
+
       this.log.info('Customer data extracted', {
         reservationId: reservation._id,
         customerName,
@@ -530,6 +536,10 @@ export class MailSerivce {
         templatePath,
       });
 
+      // Get first service name for subject (short version)
+      const firstServiceName =
+        services && services.length > 0 ? services[0].name : 'Service';
+
       const html = await readFile({
         path: templatePath,
         context: {
@@ -541,6 +551,7 @@ export class MailSerivce {
           customerPhone,
           services,
           totalAmount: reservation.totalPrice,
+          employeeName,
         },
       });
 
@@ -557,8 +568,17 @@ export class MailSerivce {
         subject: 'Neue Reservierung - Backstage Friseur',
       });
 
-      // Add unique identifier to subject to prevent email threading
-      const uniqueSubject = `Neue Reservierung - Backstage Friseur [${reservation._id}]`;
+      // Format subject: Neue Reservierung {Datum}, {Uhrzeit} – {Kunde} – {Service kurz} – {Mitarbeiter} – {Preis}
+      const formattedDate = startDate.toLocaleDateString('de-DE', {
+        day: '2-digit',
+        month: '2-digit',
+      });
+      const formattedTime = startDate.toLocaleTimeString('de-DE', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      const formattedPrice = `${reservation.totalPrice} €`;
+      const uniqueSubject = `Neue Reservierung ${formattedDate}, ${formattedTime} – ${customerName} – ${firstServiceName} – ${employeeName} – ${formattedPrice}`;
 
       const resp = await this.mailjet
         .post('send', { version: 'v3.1' })
