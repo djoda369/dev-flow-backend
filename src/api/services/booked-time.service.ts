@@ -33,6 +33,7 @@ export class BookedTimeService extends CRUD<BookedTime> {
 
   /**
    * Proverava da li se BookedTime preklapa sa postojećim rezervacijama
+   * Ignoriše cancelled rezervacije
    */
   private async checkReservationConflicts(
     startDateTime: Date,
@@ -44,6 +45,7 @@ export class BookedTimeService extends CRUD<BookedTime> {
     if (employeeId) {
       const conflictFilter: any = {
         employee: employeeId,
+        status: { $ne: 'cancelled' }, // Ignoriši cancelled rezervacije
         $or: [
           {
             startDateTime: { $lt: endDateTime },
@@ -70,6 +72,7 @@ export class BookedTimeService extends CRUD<BookedTime> {
       if (employeeIds.length > 0) {
         const conflictFilter: any = {
           employee: { $in: employeeIds },
+          status: { $ne: 'cancelled' }, // Ignoriši cancelled rezervacije
           $or: [
             {
               startDateTime: { $lt: endDateTime },
