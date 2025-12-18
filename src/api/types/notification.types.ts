@@ -10,16 +10,35 @@ import {
   IsString,
 } from 'class-validator';
 
+import { NotificationTypeValue } from 'api/models/notification.model';
 import { Reservation } from 'api/models/reservation.modal';
 import { User } from 'api/models/user.model';
 
 /**
  * Event data emitted by ReservationService
+ * - Koristi se u NotificationService za kreiranje / update notifikacija
  */
 export interface ReservationEventData {
+  /** Rezervacija na koju se event odnosi */
   reservation: Reservation;
-  oldEmployee?: Ref<User>; // Stari employee ID (samo za update)
-  isEmployeeChanged?: boolean; // Da li je promenjen employee
+
+  /** Stari employee ID (samo za update kada se menja employee) */
+  oldEmployee?: Ref<User>;
+
+  /** Da li je promenjen employee kod update eventa */
+  isEmployeeChanged?: boolean;
+
+  /**
+   * Tip eventa koji je okinut iz ReservationService
+   * - 'reservation.created'
+   * - 'reservation.updated'
+   * - 'reservation.cancelled'
+   * - 'employee.changed'
+   *
+   * Ovo omogućava NotificationService-u da zna da li treba da kreira novu
+   * notifikaciju ili da apdejtuje postojeću.
+   */
+  eventType?: NotificationTypeValue;
 }
 
 /**

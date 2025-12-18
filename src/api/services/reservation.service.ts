@@ -6,7 +6,7 @@ import { Inject } from 'typedi';
 
 import { BookedTime } from 'api/models/booked-time.model';
 import { EmployeeConfig } from 'api/models/employee-config.model';
-import { Notification } from 'api/models/notification.model';
+import { Notification, NotificationType } from 'api/models/notification.model';
 import { Reservation } from 'api/models/reservation.modal';
 import { Service } from 'api/models/service.modal';
 import { User } from 'api/models/user.model';
@@ -66,6 +66,7 @@ export class ReservationService extends CRUD<Reservation> {
     this.eventEmitter.emit('reservation.created', {
       reservation,
       isEmployeeChanged: false,
+      eventType: NotificationType.RESERVATION_CREATED,
     });
 
     return reservation;
@@ -103,12 +104,14 @@ export class ReservationService extends CRUD<Reservation> {
         reservation: updatedReservation,
         oldEmployee: oldEmployeeId,
         isEmployeeChanged: true,
+        eventType: NotificationType.EMPLOYEE_CHANGED,
       });
     } else {
       // Emit regular update event
       this.eventEmitter.emit('reservation.updated', {
         reservation: updatedReservation,
         isEmployeeChanged: false,
+        eventType: NotificationType.RESERVATION_UPDATED,
       });
     }
 
@@ -141,6 +144,7 @@ export class ReservationService extends CRUD<Reservation> {
     this.eventEmitter.emit('reservation.cancelled', {
       reservation,
       isEmployeeChanged: false,
+      eventType: NotificationType.RESERVATION_CANCELLED,
     });
 
     return { success: true };
@@ -167,6 +171,7 @@ export class ReservationService extends CRUD<Reservation> {
     this.eventEmitter.emit('reservation.cancelled', {
       reservation,
       isEmployeeChanged: false,
+      eventType: NotificationType.RESERVATION_CANCELLED,
     });
 
     // Delete all notifications related to this reservation

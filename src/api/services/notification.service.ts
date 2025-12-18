@@ -31,10 +31,13 @@ export class NotificationService extends CRUD<Notification> {
   }
 
   /**
-   * Create notifications for employee and all admins
+   * Create or update notifications for employee and all admins
+   * - Za svaku kombinaciju (recipient + reservation) postoji MAKSIMALNO 1 notifikacija
+   * - Kod UPDATE / CANCEL event-a radimo UPDATE postojećih notifikacija (ne kreiramo nove)
    */
   async createNotifications(eventData: ReservationEventData): Promise<void> {
-    const { reservation, oldEmployee, isEmployeeChanged } = eventData;
+    const { reservation, oldEmployee, isEmployeeChanged, eventType } =
+      eventData;
 
     try {
       // Get full reservation with populated fields
@@ -73,12 +76,15 @@ export class NotificationService extends CRUD<Notification> {
         await this.handleStandardEvent(
           fullReservation,
           admins.map((a) => a._id),
+          eventType,
         );
       }
 
       this.log.info('Notifications created successfully', {
         reservationId: reservation._id,
-        type: isEmployeeChanged ? 'employee.changed' : reservation.status,
+        type:
+          eventType ||
+          (isEmployeeChanged ? 'employee.changed' : reservation.status),
       });
     } catch (error) {
       this.log.error('Error creating notifications', error);
@@ -92,15 +98,17 @@ export class NotificationService extends CRUD<Notification> {
   private async handleStandardEvent(
     reservation: any,
     adminIds: Ref<User>[],
+    eventType?: string,
   ): Promise<void> {
     const currentEmployeeId = reservation.employee._id || reservation.employee;
+    const type = this.getNotificationType(reservation.status, eventType);
 
-    // Create notification for employee
-    await this.createNotification({
-      type: this.getNotificationType(reservation.status),
+    // Upsert notification for employee (1 notification per reservation + recipient)
+    await this.upsertNotification({
+      type,
       recipient: currentEmployeeId,
       reservation: reservation._id,
-      title: this.getTitle(reservation.status, 'employee'),
+      title: this.getTitle(eventType || reservation.status, 'employee'),
       message: currentEmployeeId.toString(),
       metadata: {
         employeeId: currentEmployeeId.toString(),
@@ -108,13 +116,13 @@ export class NotificationService extends CRUD<Notification> {
       },
     });
 
-    // Create notifications for all admins
+    // Upsert notifications for all admins
     for (const adminId of adminIds) {
-      await this.createNotification({
-        type: this.getNotificationType(reservation.status),
+      await this.upsertNotification({
+        type,
         recipient: adminId,
         reservation: reservation._id,
-        title: this.getTitle(reservation.status, 'admin'),
+        title: this.getTitle(eventType || reservation.status, 'admin'),
         message: currentEmployeeId.toString(),
         metadata: {
           employeeId: currentEmployeeId.toString(),
@@ -216,18 +224,49 @@ export class NotificationService extends CRUD<Notification> {
   }
 
   /**
+   * Upsert notification (create if it doesn't exist, otherwise update)
+   * - Ključ je kombinacija (recipient + reservation)
+   */
+  private async upsertNotification(
+    params: CreateNotificationParams,
+  ): Promise<void> {
+    await this.model
+      .findOneAndUpdate(
+        {
+          recipient: params.recipient,
+          reservation: params.reservation,
+        },
+        {
+          type: params.type,
+          title: params.title,
+          message: params.message,
+          metadata: params.metadata,
+          read: false, // svaka promena resetuje na nepročitano
+        } as any,
+        {
+          upsert: true,
+          new: true,
+          setDefaultsOnInsert: true,
+        },
+      )
+      .exec();
+  }
+
+  /**
    * Get notification title based on status and recipient type
    */
   private getTitle(
-    status: string,
+    statusOrEventType: string,
     recipientType: 'employee' | 'admin',
   ): string {
-    switch (status) {
+    switch (statusOrEventType) {
       case 'confirmed':
+      case 'reservation.created':
         return recipientType === 'employee'
           ? 'New Reservation'
           : 'New Reservation Created';
       case 'cancelled':
+      case 'reservation.cancelled':
         return recipientType === 'employee'
           ? 'Reservation Cancelled'
           : 'Reservation Cancelled';
@@ -241,7 +280,11 @@ export class NotificationService extends CRUD<Notification> {
   /**
    * Determine notification type based on reservation status
    */
-  private getNotificationType(status: string): string {
+  private getNotificationType(status: string, eventType?: string): string {
+    if (eventType) {
+      return eventType;
+    }
+
     switch (status) {
       case 'confirmed':
         return 'reservation.created';
