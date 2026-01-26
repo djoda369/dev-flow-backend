@@ -16,6 +16,8 @@ import {
   AvailableEmployee,
   AvailableTimeSlot,
 } from 'api/types/reservation.types';
+import { env } from 'env';
+import dayjs from 'utils/dayjs';
 import { Logger } from 'utils/logger';
 import { CRUD } from 'utils/models/CRUD';
 import { localToUtc, nowInTimezone, utcToLocalIso } from 'utils/timezone';
@@ -548,7 +550,10 @@ export class ReservationService extends CRUD<Reservation> {
 
     // Get current time in local timezone
     const currentTime = nowInTimezone();
-    const currentDate = currentTime.toISOString().split('T')[0]; // YYYY-MM-DD format
+    // Get current date in local timezone (not UTC) to properly compare with input date
+    const currentDate = dayjs(currentTime)
+      .tz(env.timezone.default)
+      .format('YYYY-MM-DD');
     const isToday = date === currentDate;
 
     // Generate time slots (every 15 minutes from 8:00 to 20:00)
@@ -576,8 +581,19 @@ export class ReservationService extends CRUD<Reservation> {
 
         // Check if the time slot is in the past (only for today)
         if (isToday) {
-          const slotTimeInLocal = new Date(slotTimeString);
-          if (slotTimeInLocal <= currentTime) {
+          // Parse slot time in local timezone using dayjs for proper timezone handling
+          const slotTimeInLocal = dayjs.tz(
+            slotTimeString,
+            env.timezone.default,
+          );
+          // Compare with current time in the same timezone
+          const currentTimeInLocal = dayjs(currentTime).tz(
+            env.timezone.default,
+          );
+          if (
+            slotTimeInLocal.isBefore(currentTimeInLocal) ||
+            slotTimeInLocal.isSame(currentTimeInLocal)
+          ) {
             available = false;
             reason = 'Time slot is in the past';
           }
