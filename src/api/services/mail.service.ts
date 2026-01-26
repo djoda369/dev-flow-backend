@@ -171,11 +171,17 @@ export class MailSerivce {
         day: 'numeric',
         month: 'short',
       });
+      const bookingDateFull = startDate.toLocaleDateString('de-DE', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      });
 
       this.log.info('Date and time formatted', {
         reservationId: reservation._id,
         bookingTime,
         bookingDate,
+        bookingDateFull,
       });
 
       // Format total duration
@@ -242,6 +248,48 @@ export class MailSerivce {
         })),
       });
 
+      // Get customer data - always prioritize userInfo first (the data user entered)
+      let customerName = 'Unbekannt';
+      if (reservation.userInfo) {
+        customerName = reservation.userInfo.name || 'Unbekannt';
+      } else if (reservation.user) {
+        // Fallback to user data only if userInfo doesn't exist
+        const user = reservation.user as any;
+        customerName = user.name || 'Unbekannt';
+      }
+
+      // Get employee name
+      const employeeName =
+        (reservation.employee as any)?.name ||
+        reservation.employee?.name ||
+        'Unbekannt';
+
+      // Combine services description
+      // Use variantTitle (details) if it exists and is different from service name, otherwise use service name
+      const combinedServiceDescription = (reservation.services || [])
+        .map((serviceItem: any) => {
+          const service = serviceItem.service;
+          const serviceName = service?.name || 'Unknown Service';
+
+          // If variantTitle exists and is different from service name, use variantTitle
+          // Otherwise use service name
+          if (
+            serviceItem.variantTitle &&
+            serviceItem.variantTitle !== serviceName
+          ) {
+            return `${serviceName}, ${serviceItem.variantTitle}`;
+          }
+          return serviceName;
+        })
+        .join(', ');
+
+      this.log.info('Customer and employee data extracted', {
+        reservationId: reservation._id,
+        customerName,
+        employeeName,
+        combinedServiceDescription,
+      });
+
       // Get email from user or userInfo
       const recipientEmail = email;
 
@@ -258,9 +306,13 @@ export class MailSerivce {
           orderId: reservation._id,
           bookingTime,
           bookingDate,
+          bookingDateFull,
           totalDuration,
           services,
           totalAmount: reservation.totalPrice,
+          customerName,
+          employeeName,
+          combinedServiceDescription,
         },
       });
 
