@@ -221,11 +221,129 @@ export const notificationLoader: MicroframeworkLoader = () => {
           isEmployeeChanged: data.isEmployeeChanged,
         });
 
+        // Create in-app notifications
         await notificationService.createNotifications(data);
 
         log.info('Notifications created for reservation.updated', {
           reservationId: data.reservation._id,
         });
+
+        // Get full reservation data for email (needed for template rendering)
+        const fullReservation = await reservationService.findOneWithPopulate(
+          data.reservation._id,
+        );
+
+        if (!fullReservation) {
+          log.error('Could not load full reservation data for email', {
+            reservationId: data.reservation._id,
+          });
+          return;
+        }
+
+        // Send booking update email to customer
+        try {
+          log.info('Starting to send booking update email', {
+            reservationId: data.reservation._id,
+            hasUser: !!fullReservation.user,
+            hasUserInfo: !!fullReservation.userInfo,
+          });
+
+          // Get email from reservation - always prioritize userInfo first
+          let recipientEmail: string | null = null;
+
+          // Always try userInfo first (the email that user entered)
+          if (fullReservation.userInfo?.email) {
+            recipientEmail = fullReservation.userInfo.email;
+            log.info('Email found from userInfo (prioritized)', {
+              reservationId: data.reservation._id,
+              email: recipientEmail,
+            });
+          }
+
+          // Fallback to user email only if userInfo doesn't have email
+          if (!recipientEmail && fullReservation.user) {
+            const user = fullReservation.user as any;
+            if (user.email) {
+              recipientEmail = user.email;
+              log.info('Email found from registered user (fallback)', {
+                reservationId: data.reservation._id,
+                email: recipientEmail,
+                userId: user._id,
+              });
+            }
+          }
+
+          if (!recipientEmail) {
+            log.warn('No email address found for reservation', {
+              reservationId: data.reservation._id,
+              hasUser: !!fullReservation.user,
+              hasUserInfo: !!fullReservation.userInfo,
+              userEmail: (fullReservation.user as any)?.email,
+              userInfoEmail: fullReservation.userInfo?.email,
+            });
+          } else {
+            log.info('Sending booking update email', {
+              reservationId: data.reservation._id,
+              email: recipientEmail,
+            });
+
+            const emailSent = await mailService.sendBookingUpdateEmail(
+              recipientEmail,
+              fullReservation,
+            );
+
+            if (emailSent) {
+              log.info('Booking update email sent successfully', {
+                reservationId: data.reservation._id,
+                email: recipientEmail,
+              });
+            } else {
+              log.warn('Booking update email failed to send', {
+                reservationId: data.reservation._id,
+                email: recipientEmail,
+              });
+            }
+          }
+        } catch (emailError) {
+          log.error('Error sending booking update email', {
+            reservationId: data.reservation._id,
+            error: emailError,
+          });
+          // Don't throw - we don't want email failures to break the flow
+        }
+
+        // Send update notification email to backstagefriseur@gmail.com
+        try {
+          log.info(
+            'Sending update notification email to backstagefriseur@gmail.com',
+            {
+              reservationId: data.reservation._id,
+            },
+          );
+
+          const adminEmailSent = await mailService.sendAdminUpdateNotification(
+            'backstagefriseur@gmail.com',
+            fullReservation,
+          );
+
+          if (adminEmailSent) {
+            log.info('Admin update notification email sent successfully', {
+              reservationId: data.reservation._id,
+              email: 'backstagefriseur@gmail.com',
+            });
+          } else {
+            log.warn('Admin update notification email failed to send', {
+              reservationId: data.reservation._id,
+              email: 'backstagefriseur@gmail.com',
+            });
+          }
+        } catch (adminEmailError) {
+          log.error('Error sending admin update notification email', {
+            reservationId: data.reservation._id,
+            error: adminEmailError,
+          });
+          // Don't throw - we don't want email failures to break the flow
+        }
       } catch (error) {
         log.error(
           'Failed to create notifications for reservation.updated',
@@ -240,11 +358,133 @@ export const notificationLoader: MicroframeworkLoader = () => {
           reservationId: data.reservation._id,
         });
 
+        // Create in-app notifications
         await notificationService.createNotifications(data);
 
         log.info('Notifications created for reservation.cancelled', {
           reservationId: data.reservation._id,
         });
+
+        // Get full reservation data for email (needed for template rendering)
+        const fullReservation = await reservationService.findOneWithPopulate(
+          data.reservation._id,
+        );
+
+        if (!fullReservation) {
+          log.error('Could not load full reservation data for email', {
+            reservationId: data.reservation._id,
+          });
+          return;
+        }
+
+        // Send cancellation email to customer
+        try {
+          log.info('Starting to send cancellation email', {
+            reservationId: data.reservation._id,
+            hasUser: !!fullReservation.user,
+            hasUserInfo: !!fullReservation.userInfo,
+          });
+
+          // Get email from reservation - always prioritize userInfo first
+          let recipientEmail: string | null = null;
+
+          // Always try userInfo first (the email that user entered)
+          if (fullReservation.userInfo?.email) {
+            recipientEmail = fullReservation.userInfo.email;
+            log.info('Email found from userInfo (prioritized)', {
+              reservationId: data.reservation._id,
+              email: recipientEmail,
+            });
+          }
+
+          // Fallback to user email only if userInfo doesn't have email
+          if (!recipientEmail && fullReservation.user) {
+            const user = fullReservation.user as any;
+            if (user.email) {
+              recipientEmail = user.email;
+              log.info('Email found from registered user (fallback)', {
+                reservationId: data.reservation._id,
+                email: recipientEmail,
+                userId: user._id,
+              });
+            }
+          }
+
+          if (!recipientEmail) {
+            log.warn('No email address found for reservation', {
+              reservationId: data.reservation._id,
+              hasUser: !!fullReservation.user,
+              hasUserInfo: !!fullReservation.userInfo,
+              userEmail: (fullReservation.user as any)?.email,
+              userInfoEmail: fullReservation.userInfo?.email,
+            });
+          } else {
+            log.info('Sending cancellation email', {
+              reservationId: data.reservation._id,
+              email: recipientEmail,
+            });
+
+            const emailSent = await mailService.sendCanceledReservationEmail(
+              recipientEmail,
+              fullReservation,
+            );
+
+            if (emailSent) {
+              log.info('Cancellation email sent successfully', {
+                reservationId: data.reservation._id,
+                email: recipientEmail,
+              });
+            } else {
+              log.warn('Cancellation email failed to send', {
+                reservationId: data.reservation._id,
+                email: recipientEmail,
+              });
+            }
+          }
+        } catch (emailError) {
+          log.error('Error sending cancellation email', {
+            reservationId: data.reservation._id,
+            error: emailError,
+          });
+          // Don't throw - we don't want email failures to break the flow
+        }
+
+        // Send cancellation notification email to backstagefriseur@gmail.com
+        try {
+          log.info(
+            'Sending cancellation notification email to backstagefriseur@gmail.com',
+            {
+              reservationId: data.reservation._id,
+            },
+          );
+
+          const adminEmailSent =
+            await mailService.sendAdminCancellationNotification(
+              'backstagefriseur@gmail.com',
+              fullReservation,
+            );
+
+          if (adminEmailSent) {
+            log.info(
+              'Admin cancellation notification email sent successfully',
+              {
+                reservationId: data.reservation._id,
+                email: 'backstagefriseur@gmail.com',
+              },
+            );
+          } else {
+            log.warn('Admin cancellation notification email failed to send', {
+              reservationId: data.reservation._id,
+              email: 'backstagefriseur@gmail.com',
+            });
+          }
+        } catch (adminEmailError) {
+          log.error('Error sending admin cancellation notification email', {
+            reservationId: data.reservation._id,
+            error: adminEmailError,
+          });
+          // Don't throw - we don't want email failures to break the flow
+        }
       } catch (error) {
         log.error(
           'Failed to create notifications for reservation.cancelled',

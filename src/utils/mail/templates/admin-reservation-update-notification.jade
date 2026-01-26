@@ -1,0 +1,266 @@
+html(lang='de')
+  head
+    meta(http-equiv='Content-Type' content='text/html; charset=UTF-8')
+    meta(http-equiv='X-UA-Compatible' content='IE=edge')
+    meta(name='viewport' content='width=device-width, initial-scale=1.0')
+    title Reservierung aktualisiert - Backstage Friseur
+    link(rel='preconnect' href='https://fonts.googleapis.com')
+    link(rel='preconnect' href='https://fonts.gstatic.com' crossorigin='')
+    link(href='https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap' rel='stylesheet')
+    style(type='text/css').
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family: 'Roboto', Arial, sans-serif;
+        background-color: #f5f5f5;
+        padding: 20px;
+        line-height: 1.6;
+      }
+      .email-container {
+        max-width: 600px;
+        margin: 0 auto;
+        background-color: #ffffff;
+      }
+      .header {
+        background-color: #ffffff;
+        padding: 30px 20px;
+        text-align: center;
+        border-bottom: 2px solid #f5f5f5;
+      }
+      .header h1 {
+        font-size: 24px;
+        font-weight: 500;
+        color: #333333;
+        margin: 0;
+        letter-spacing: 0.5px;
+      }
+      .content {
+        padding: 30px 20px;
+        background-color: #f9f9f9;
+      }
+      .booking-details {
+        background-color: #ffffff;
+        border-radius: 8px;
+        padding: 25px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+      .notification-header {
+        font-size: 20px;
+        font-weight: 500;
+        color: #333333;
+        margin-bottom: 20px;
+        text-align: center;
+        padding-bottom: 15px;
+        border-bottom: 1px solid #e0e0e0;
+      }
+      .update-notice {
+        background-color: #fff3cd;
+        border-left: 4px solid #ffc107;
+        padding: 15px;
+        margin-bottom: 20px;
+        border-radius: 4px;
+      }
+      .update-notice-text {
+        font-size: 14px;
+        color: #856404;
+        font-weight: 500;
+      }
+      .booking-title {
+        font-size: 18px;
+        font-weight: 500;
+        color: #333333;
+        margin-bottom: 20px;
+        border-bottom: 1px solid #e0e0e0;
+        padding-bottom: 15px;
+      }
+      .salon-name {
+        font-size: 20px;
+        font-weight: 700;
+        color: #000000;
+        margin-bottom: 20px;
+        letter-spacing: 0.5px;
+      }
+      .date-time-section {
+        margin-bottom: 25px;
+      }
+      .time-large {
+        font-size: 36px;
+        font-weight: 700;
+        color: #000000;
+        display: inline-block;
+        margin-right: 15px;
+      }
+      .date-info {
+        display: inline-block;
+        vertical-align: top;
+        padding-top: 5px;
+      }
+      .date-text {
+        font-size: 16px;
+        color: #333333;
+        font-weight: 500;
+        margin-bottom: 3px;
+      }
+      .duration-text {
+        font-size: 14px;
+        color: #666666;
+      }
+      .customer-section {
+        background-color: #f9f9f9;
+        border-radius: 8px;
+        padding: 20px;
+        margin-bottom: 25px;
+        border-left: 4px solid #e71f79;
+      }
+      .customer-title {
+        font-size: 16px;
+        font-weight: 500;
+        color: #333333;
+        margin-bottom: 15px;
+        display: flex;
+        align-items: center;
+      }
+      .customer-icon {
+        width: 20px;
+        height: 20px;
+        margin-right: 10px;
+        flex-shrink: 0;
+      }
+      .customer-info {
+        font-size: 14px;
+        color: #333333;
+        margin-bottom: 8px;
+      }
+      .customer-info-label {
+        font-weight: 500;
+        color: #666666;
+        display: inline-block;
+        min-width: 80px;
+      }
+      .customer-info-value {
+        color: #000000;
+        font-weight: 400;
+      }
+      .service-item {
+        border-top: 1px solid #e0e0e0;
+        padding: 20px 0;
+      }
+      .service-item:first-child {
+        border-top: none;
+        padding-top: 0;
+      }
+      .service-name {
+        font-size: 16px;
+        font-weight: 500;
+        color: #000000;
+        margin-bottom: 8px;
+        display: flex;
+        align-items: start;
+      }
+      .service-icon {
+        width: 20px;
+        height: 20px;
+        margin-right: 10px;
+        flex-shrink: 0;
+        margin-top: 2px;
+      }
+      .service-details {
+        font-size: 14px;
+        color: #666666;
+        margin-bottom: 10px;
+      }
+      .service-price {
+        font-size: 18px;
+        font-weight: 600;
+        color: #000000;
+        text-align: right;
+      }
+      .total-section {
+        border-top: 2px solid #e0e0e0;
+        padding-top: 20px;
+        margin-top: 20px;
+      }
+      .total-row {
+        margin-bottom: 15px;
+        width: 100%;
+        display: table;
+      }
+      .total-label {
+        font-size: 18px;
+        font-weight: 500;
+        color: #333333;
+        vertical-align: middle;
+        display: table-cell;
+      }
+      .total-amount {
+        font-size: 24px;
+        font-weight: 700;
+        color: #000000;
+        vertical-align: middle;
+        display: table-cell;
+        text-align: right;
+        width: 100%;
+        padding-left: 20px;
+      }
+      .footer {
+        background-color: #ffffff;
+        padding: 25px 20px;
+        text-align: center;
+        color: #666666;
+        font-size: 13px;
+      }
+      @media only screen and (max-width: 600px) {
+        .time-large {
+          font-size: 28px;
+        }
+        .booking-details {
+          padding: 20px;
+        }
+      }
+  body
+    .email-container
+      .header
+        h1 BACKSTAGE FRISEUR
+      .content
+        .booking-details
+          .notification-header Reservierung aktualisiert
+          .update-notice
+            .update-notice-text Eine Reservierung wurde aktualisiert. Bitte überprüfen Sie die aktualisierten Details unten.
+          .salon-name BACKSTAGE FRISEUR
+          .date-time-section
+            span.time-large #{bookingTime}
+            .date-info
+              .date-text #{bookingDate}
+              .duration-text #{totalDuration}
+          .customer-section
+            .customer-info
+              span.customer-info-label Name:
+              span.customer-info-value #{customerName}
+            if customerEmail
+              .customer-info
+                span.customer-info-label Email:
+                span.customer-info-value #{customerEmail}
+            if customerPhone
+              .customer-info
+                span.customer-info-label Telefon:
+                span.customer-info-value #{customerPhone}
+            if employeeName
+              .customer-info
+                span.customer-info-label Mitarbeiter:
+                span.customer-info-value #{employeeName}
+          if services && services.length > 0
+            .booking-title(style='margin-top: 25px; margin-bottom: 15px;') Services
+            each service in services
+              .service-item
+                .service-name
+                  span #{service.name}
+                if service.details
+                  .service-details #{service.details}
+                .service-price #{service.price} €
+          .total-section
+            .total-row
+              .total-label Gesamt
+              .total-amount #{totalAmount} €
