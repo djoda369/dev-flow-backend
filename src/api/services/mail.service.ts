@@ -729,6 +729,7 @@ export class MailSerivce {
   public async sendBookingUpdateEmail(
     email: string,
     reservation: any,
+    oldReservation?: any,
   ): Promise<boolean> {
     try {
       this.log.info('Starting sendBookingUpdateEmail', {
@@ -739,6 +740,11 @@ export class MailSerivce {
         totalPrice: reservation.totalPrice,
         servicesCount: reservation.services?.length || 0,
       });
+
+      // Format previous time if reservation time changed (declare early for template)
+      let previousBookingTime: string | undefined;
+      let previousBookingDate: string | undefined;
+      let previousTotalDuration: string | undefined;
 
       // Validate input
       if (!email) {
@@ -848,6 +854,32 @@ export class MailSerivce {
         })),
       });
 
+      if (
+        oldReservation?.startDateTime &&
+        new Date(oldReservation.startDateTime).getTime() !==
+          new Date(reservation.startDateTime).getTime()
+      ) {
+        const prevStartDate = new Date(oldReservation.startDateTime);
+        previousBookingTime = prevStartDate.toLocaleTimeString('de-DE', {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        previousBookingDate = prevStartDate.toLocaleDateString('de-DE', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+        });
+        const prevHours = Math.floor((oldReservation.totalDuration || 0) / 60);
+        const prevMinutes = (oldReservation.totalDuration || 0) % 60;
+        if (prevHours > 0 && prevMinutes > 0) {
+          previousTotalDuration = `${prevHours} Std. ${prevMinutes} Min.`;
+        } else if (prevHours > 0) {
+          previousTotalDuration = `${prevHours} Std.`;
+        } else {
+          previousTotalDuration = `${prevMinutes} Min.`;
+        }
+      }
+
       // Render email template
       const templatePath = this.getTemplatePath('booking-update.jade');
       this.log.info('Rendering email template', {
@@ -864,6 +896,9 @@ export class MailSerivce {
           totalDuration,
           services,
           totalAmount: reservation.totalPrice,
+          previousBookingTime,
+          previousBookingDate,
+          previousTotalDuration,
         },
       });
 
@@ -1221,6 +1256,7 @@ export class MailSerivce {
   public async sendAdminUpdateNotification(
     email: string,
     reservation: any,
+    oldReservation?: any,
   ): Promise<boolean> {
     try {
       this.log.info('Starting sendAdminUpdateNotification', {
@@ -1334,6 +1370,36 @@ export class MailSerivce {
       const firstServiceName =
         services && services.length > 0 ? services[0].name : 'Service';
 
+      // Format previous time if reservation time changed
+      let previousBookingTime: string | undefined;
+      let previousBookingDate: string | undefined;
+      let previousTotalDuration: string | undefined;
+      if (
+        oldReservation?.startDateTime &&
+        new Date(oldReservation.startDateTime).getTime() !==
+          new Date(reservation.startDateTime).getTime()
+      ) {
+        const prevStartDate = new Date(oldReservation.startDateTime);
+        previousBookingTime = prevStartDate.toLocaleTimeString('de-DE', {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        previousBookingDate = prevStartDate.toLocaleDateString('de-DE', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+        });
+        const prevHours = Math.floor((oldReservation.totalDuration || 0) / 60);
+        const prevMinutes = (oldReservation.totalDuration || 0) % 60;
+        if (prevHours > 0 && prevMinutes > 0) {
+          previousTotalDuration = `${prevHours} Std. ${prevMinutes} Min.`;
+        } else if (prevHours > 0) {
+          previousTotalDuration = `${prevHours} Std.`;
+        } else {
+          previousTotalDuration = `${prevMinutes} Min.`;
+        }
+      }
+
       // Render email template
       const templatePath = this.getTemplatePath(
         'admin-reservation-update-notification.jade',
@@ -1351,6 +1417,9 @@ export class MailSerivce {
           services,
           totalAmount: reservation.totalPrice,
           employeeName,
+          previousBookingTime,
+          previousBookingDate,
+          previousTotalDuration,
         },
       });
 

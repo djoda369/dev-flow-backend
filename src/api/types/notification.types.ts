@@ -22,6 +22,9 @@ export interface ReservationEventData {
   /** Rezervacija na koju se event odnosi */
   reservation: Reservation;
 
+  /** Stara rezervacija (samo za update – sadrži nekadašnji termin) */
+  oldReservation?: Partial<Reservation>;
+
   /** Stari employee ID (samo za update kada se menja employee) */
   oldEmployee?: Ref<User>;
 

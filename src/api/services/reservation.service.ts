@@ -104,6 +104,7 @@ export class ReservationService extends CRUD<Reservation> {
       // Emit employee.changed event
       this.eventEmitter.emit('reservation.updated', {
         reservation: updatedReservation,
+        oldReservation,
         oldEmployee: oldEmployeeId,
         isEmployeeChanged: true,
         eventType: NotificationType.EMPLOYEE_CHANGED,
@@ -112,6 +113,7 @@ export class ReservationService extends CRUD<Reservation> {
       // Emit regular update event
       this.eventEmitter.emit('reservation.updated', {
         reservation: updatedReservation,
+        oldReservation,
         isEmployeeChanged: false,
         eventType: NotificationType.RESERVATION_UPDATED,
       });

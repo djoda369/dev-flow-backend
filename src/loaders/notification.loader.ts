@@ -290,6 +290,7 @@ export const notificationLoader: MicroframeworkLoader = () => {
             const emailSent = await mailService.sendBookingUpdateEmail(
               recipientEmail,
               fullReservation,
+              data.oldReservation,
             );
 
             if (emailSent) {
@@ -324,6 +325,7 @@ export const notificationLoader: MicroframeworkLoader = () => {
           const adminEmailSent = await mailService.sendAdminUpdateNotification(
             'backstagefriseur@gmail.com',
             fullReservation,
+            data.oldReservation,
           );
 
           if (adminEmailSent) {

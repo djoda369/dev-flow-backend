@@ -68,6 +68,26 @@ html(lang='de')
         color: #856404;
         font-weight: 500;
       }
+      .previous-time-section {
+        background-color: #f8f9fa;
+        border-left: 4px solid #6c757d;
+        padding: 15px;
+        margin-bottom: 20px;
+        border-radius: 4px;
+      }
+      .previous-time-label {
+        font-size: 12px;
+        color: #6c757d;
+        font-weight: 600;
+        margin-bottom: 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+      .previous-time-value {
+        font-size: 16px;
+        color: #333333;
+        font-weight: 500;
+      }
       .booking-title {
         font-size: 18px;
         font-weight: 500;
@@ -229,6 +249,12 @@ html(lang='de')
           .notification-header Reservierung aktualisiert
           .update-notice
             .update-notice-text Eine Reservierung wurde aktualisiert. Bitte überprüfen Sie die aktualisierten Details unten.
+          if previousBookingTime && previousBookingDate
+            .previous-time-section
+              .previous-time-label Bisheriger Termin
+              .previous-time-value #{previousBookingTime}, #{previousBookingDate}
+              if previousTotalDuration
+                .duration-text #{previousTotalDuration}
           .salon-name BACKSTAGE FRISEUR
           .date-time-section
             span.time-large #{bookingTime}

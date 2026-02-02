@@ -36,8 +36,13 @@ export class NotificationService extends CRUD<Notification> {
    * - Kod UPDATE / CANCEL event-a radimo UPDATE postojećih notifikacija (ne kreiramo nove)
    */
   async createNotifications(eventData: ReservationEventData): Promise<void> {
-    const { reservation, oldEmployee, isEmployeeChanged, eventType } =
-      eventData;
+    const {
+      reservation,
+      oldReservation,
+      oldEmployee,
+      isEmployeeChanged,
+      eventType,
+    } = eventData;
 
     try {
       // Get full reservation with populated fields
@@ -70,6 +75,7 @@ export class NotificationService extends CRUD<Notification> {
           fullReservation,
           oldEmployee,
           admins.map((a) => a._id),
+          oldReservation,
         );
       } else {
         // Case: Created, Updated, Cancelled
@@ -77,6 +83,7 @@ export class NotificationService extends CRUD<Notification> {
           fullReservation,
           admins.map((a) => a._id),
           eventType,
+          oldReservation,
         );
       }
 
@@ -93,15 +100,54 @@ export class NotificationService extends CRUD<Notification> {
   }
 
   /**
+   * Build metadata with optional previous time when reservation time changed
+   */
+  private buildNotificationMetadata(
+    reservation: any,
+    oldReservation?: Partial<any>,
+  ): Record<string, any> {
+    const baseMetadata = {
+      employeeId: (
+        reservation.employee?._id || reservation.employee
+      )?.toString(),
+      employeeName: (reservation.employee as any)?.name,
+    };
+
+    if (
+      oldReservation?.startDateTime &&
+      reservation.startDateTime &&
+      new Date(oldReservation.startDateTime).getTime() !==
+        new Date(reservation.startDateTime).getTime()
+    ) {
+      return {
+        ...baseMetadata,
+        previousStartDateTime: new Date(
+          oldReservation.startDateTime,
+        ).toISOString(),
+        previousEndDateTime: oldReservation.endDateTime
+          ? new Date(oldReservation.endDateTime).toISOString()
+          : undefined,
+      };
+    }
+
+    return baseMetadata;
+  }
+
+  /**
    * Handle standard events (created, updated, cancelled)
    */
   private async handleStandardEvent(
     reservation: any,
     adminIds: Ref<User>[],
     eventType?: string,
+    oldReservation?: Partial<any>,
   ): Promise<void> {
     const currentEmployeeId = reservation.employee._id || reservation.employee;
     const type = this.getNotificationType(reservation.status, eventType);
+    const metadata = this.buildNotificationMetadata(
+      reservation,
+      oldReservation,
+    );
 
     // Upsert notification for employee (1 notification per reservation + recipient)
     await this.upsertNotification({
@@ -110,10 +156,7 @@ export class NotificationService extends CRUD<Notification> {
       reservation: reservation._id,
       title: this.getTitle(eventType || reservation.status, 'employee'),
       message: currentEmployeeId.toString(),
-      metadata: {
-        employeeId: currentEmployeeId.toString(),
-        employeeName: (reservation.employee as any)?.name,
-      },
+      metadata,
     });
 
     // Upsert notifications for all admins
@@ -124,10 +167,7 @@ export class NotificationService extends CRUD<Notification> {
         reservation: reservation._id,
         title: this.getTitle(eventType || reservation.status, 'admin'),
         message: currentEmployeeId.toString(),
-        metadata: {
-          employeeId: currentEmployeeId.toString(),
-          employeeName: (reservation.employee as any)?.name,
-        },
+        metadata,
       });
     }
   }
@@ -139,6 +179,7 @@ export class NotificationService extends CRUD<Notification> {
     reservation: any,
     oldEmployeeId: Ref<User>,
     adminIds: Ref<User>[],
+    oldReservation?: Partial<any>,
   ): Promise<void> {
     const newEmployeeId = reservation.employee._id || reservation.employee;
 
@@ -155,6 +196,27 @@ export class NotificationService extends CRUD<Notification> {
     const oldEmployeeName = oldEmployee?.name;
     const newEmployeeName = newEmployee?.name;
 
+    const baseMetadata = {
+      oldEmployeeId: oldEmployeeId.toString(),
+      newEmployeeId: newEmployeeId.toString(),
+      oldEmployeeName,
+      newEmployeeName,
+    };
+    const previousTimeMetadata =
+      oldReservation?.startDateTime &&
+      reservation.startDateTime &&
+      new Date(oldReservation.startDateTime).getTime() !==
+        new Date(reservation.startDateTime).getTime()
+        ? {
+            previousStartDateTime: new Date(
+              oldReservation.startDateTime,
+            ).toISOString(),
+            previousEndDateTime: oldReservation.endDateTime
+              ? new Date(oldReservation.endDateTime).toISOString()
+              : undefined,
+          }
+        : {};
+
     // Notification for old employee
     await this.createNotification({
       type: 'employee.changed',
@@ -163,11 +225,9 @@ export class NotificationService extends CRUD<Notification> {
       title: 'Employee Removed',
       message: oldEmployeeId.toString(),
       metadata: {
-        oldEmployeeId: oldEmployeeId.toString(),
-        newEmployeeId: newEmployeeId.toString(),
-        oldEmployeeName,
-        newEmployeeName,
+        ...baseMetadata,
         changeType: 'removed',
+        ...previousTimeMetadata,
       },
     });
 
@@ -179,11 +239,9 @@ export class NotificationService extends CRUD<Notification> {
       title: 'Employee Assigned',
       message: newEmployeeId.toString(),
       metadata: {
-        oldEmployeeId: oldEmployeeId.toString(),
-        newEmployeeId: newEmployeeId.toString(),
-        oldEmployeeName,
-        newEmployeeName,
+        ...baseMetadata,
         changeType: 'assigned',
+        ...previousTimeMetadata,
       },
     });
 
@@ -196,11 +254,9 @@ export class NotificationService extends CRUD<Notification> {
         title: 'Employee Changed',
         message: newEmployeeId.toString(),
         metadata: {
-          oldEmployeeId: oldEmployeeId.toString(),
-          newEmployeeId: newEmployeeId.toString(),
-          oldEmployeeName,
-          newEmployeeName,
+          ...baseMetadata,
           changeType: 'changed',
+          ...previousTimeMetadata,
         },
       });
     }
