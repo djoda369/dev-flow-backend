@@ -9,6 +9,14 @@ import { User } from 'api/models/user.model';
 import { env } from 'env';
 import { Logger } from 'utils/logger';
 import { readFile } from 'utils/readFile';
+import { formatInTimezone } from 'utils/timezone';
+
+const VIENNA_TZ = env.timezone.default;
+
+/** Format date/time in Vienna timezone for email display */
+function formatForVienna(date: Date, format: string): string {
+  return formatInTimezone(date, format, VIENNA_TZ);
+}
 
 @Service()
 export class MailSerivce {
@@ -162,22 +170,11 @@ export class MailSerivce {
         return false;
       }
 
-      const bookingTime = startDate.toLocaleTimeString('de-DE', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-      const bookingDate = startDate.toLocaleDateString('de-DE', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-      });
-      const bookingDateFull = startDate.toLocaleDateString('de-DE', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-      });
+      const bookingTime = formatForVienna(startDate, 'HH:mm');
+      const bookingDate = formatForVienna(startDate, 'ddd, DD. MMM');
+      const bookingDateFull = formatForVienna(startDate, 'dddd, DD. MMMM');
 
-      this.log.info('Date and time formatted', {
+      this.log.info('Date and time formatted (Vienna timezone)', {
         reservationId: reservation._id,
         bookingTime,
         bookingDate,
@@ -478,17 +475,10 @@ export class MailSerivce {
         return false;
       }
 
-      const bookingTime = startDate.toLocaleTimeString('de-DE', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-      const bookingDate = startDate.toLocaleDateString('de-DE', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-      });
+      const bookingTime = formatForVienna(startDate, 'HH:mm');
+      const bookingDate = formatForVienna(startDate, 'ddd, DD. MMM');
 
-      this.log.info('Date and time formatted', {
+      this.log.info('Date and time formatted (Vienna timezone)', {
         reservationId: reservation._id,
         bookingTime,
         bookingDate,
@@ -619,20 +609,14 @@ export class MailSerivce {
         reservationId: reservation._id,
         recipientEmail: email,
         fromEmail: 'noreply@backstagefriseur.at',
-        subject: 'Neue Reservierung - Backstage Friseur',
+        subject: 'Neu - Backstage Friseur',
       });
 
-      // Format subject: Neue Reservierung {Datum}, {Uhrzeit} – {Kunde} – {Service kurz} – {Mitarbeiter} – {Preis}
-      const formattedDate = startDate.toLocaleDateString('de-DE', {
-        day: '2-digit',
-        month: '2-digit',
-      });
-      const formattedTime = startDate.toLocaleTimeString('de-DE', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+      // Format subject: Neu {Datum}, {Uhrzeit} – {Kunde} – {Service kurz} – {Mitarbeiter} – {Preis}
+      const formattedDate = formatForVienna(startDate, 'DD.MM');
+      const formattedTime = formatForVienna(startDate, 'HH:mm');
       const formattedPrice = `${reservation.totalPrice} €`;
-      const uniqueSubject = `Neue Reservierung ${formattedDate}, ${formattedTime} – ${customerName} – ${firstServiceName} – ${employeeName} – ${formattedPrice}`;
+      const uniqueSubject = `Neu ${formattedDate}, ${formattedTime} – ${customerName} – ${firstServiceName} – ${employeeName} – ${formattedPrice}`;
 
       const resp = await this.mailjet
         .post('send', { version: 'v3.1' })
@@ -774,17 +758,10 @@ export class MailSerivce {
         return false;
       }
 
-      const bookingTime = startDate.toLocaleTimeString('de-DE', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-      const bookingDate = startDate.toLocaleDateString('de-DE', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-      });
+      const bookingTime = formatForVienna(startDate, 'HH:mm');
+      const bookingDate = formatForVienna(startDate, 'ddd, DD. MMM');
 
-      this.log.info('Date and time formatted', {
+      this.log.info('Date and time formatted (Vienna timezone)', {
         reservationId: reservation._id,
         bookingTime,
         bookingDate,
@@ -860,15 +837,8 @@ export class MailSerivce {
           new Date(reservation.startDateTime).getTime()
       ) {
         const prevStartDate = new Date(oldReservation.startDateTime);
-        previousBookingTime = prevStartDate.toLocaleTimeString('de-DE', {
-          hour: '2-digit',
-          minute: '2-digit',
-        });
-        previousBookingDate = prevStartDate.toLocaleDateString('de-DE', {
-          weekday: 'short',
-          day: 'numeric',
-          month: 'short',
-        });
+        previousBookingTime = formatForVienna(prevStartDate, 'HH:mm');
+        previousBookingDate = formatForVienna(prevStartDate, 'ddd, DD. MMM');
         const prevHours = Math.floor((oldReservation.totalDuration || 0) / 60);
         const prevMinutes = (oldReservation.totalDuration || 0) % 60;
         if (prevHours > 0 && prevMinutes > 0) {
@@ -1049,17 +1019,10 @@ export class MailSerivce {
         return false;
       }
 
-      const bookingTime = startDate.toLocaleTimeString('de-DE', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-      const bookingDate = startDate.toLocaleDateString('de-DE', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-      });
+      const bookingTime = formatForVienna(startDate, 'HH:mm');
+      const bookingDate = formatForVienna(startDate, 'ddd, DD. MMM');
 
-      this.log.info('Date and time formatted', {
+      this.log.info('Date and time formatted (Vienna timezone)', {
         reservationId: reservation._id,
         bookingTime,
         bookingDate,
@@ -1281,7 +1244,7 @@ export class MailSerivce {
         return false;
       }
 
-      // Format date and time from reservation
+      // Format date and time from reservation (Vienna timezone)
       const startDate = new Date(reservation.startDateTime);
       if (isNaN(startDate.getTime())) {
         this.log.error('Invalid startDateTime', {
@@ -1291,15 +1254,8 @@ export class MailSerivce {
         return false;
       }
 
-      const bookingTime = startDate.toLocaleTimeString('de-DE', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-      const bookingDate = startDate.toLocaleDateString('de-DE', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-      });
+      const bookingTime = formatForVienna(startDate, 'HH:mm');
+      const bookingDate = formatForVienna(startDate, 'ddd, DD. MMM');
 
       // Format total duration
       const hours = Math.floor(reservation.totalDuration / 60);
@@ -1380,15 +1336,8 @@ export class MailSerivce {
           new Date(reservation.startDateTime).getTime()
       ) {
         const prevStartDate = new Date(oldReservation.startDateTime);
-        previousBookingTime = prevStartDate.toLocaleTimeString('de-DE', {
-          hour: '2-digit',
-          minute: '2-digit',
-        });
-        previousBookingDate = prevStartDate.toLocaleDateString('de-DE', {
-          weekday: 'short',
-          day: 'numeric',
-          month: 'short',
-        });
+        previousBookingTime = formatForVienna(prevStartDate, 'HH:mm');
+        previousBookingDate = formatForVienna(prevStartDate, 'ddd, DD. MMM');
         const prevHours = Math.floor((oldReservation.totalDuration || 0) / 60);
         const prevMinutes = (oldReservation.totalDuration || 0) % 60;
         if (prevHours > 0 && prevMinutes > 0) {
@@ -1423,17 +1372,11 @@ export class MailSerivce {
         },
       });
 
-      // Format subject for UPDATE: Reservierung aktualisiert {Datum}, {Uhrzeit} – {Kunde} – {Service kurz} – {Mitarbeiter} – {Preis}
-      const formattedDate = startDate.toLocaleDateString('de-DE', {
-        day: '2-digit',
-        month: '2-digit',
-      });
-      const formattedTime = startDate.toLocaleTimeString('de-DE', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+      // Format subject for UPDATE: AKTUALISIERT {Datum}, {Uhrzeit} – {Kunde} – {Service kurz} – {Mitarbeiter} – {Preis}
+      const formattedDate = formatForVienna(startDate, 'DD.MM');
+      const formattedTime = formatForVienna(startDate, 'HH:mm');
       const formattedPrice = `${reservation.totalPrice} €`;
-      const uniqueSubject = `Reservierung aktualisiert ${formattedDate}, ${formattedTime} – ${customerName} – ${firstServiceName} – ${employeeName} – ${formattedPrice}`;
+      const uniqueSubject = `AKTUALISIERT ${formattedDate}, ${formattedTime} – ${customerName} – ${firstServiceName} – ${employeeName} – ${formattedPrice}`;
 
       const resp = await this.mailjet
         .post('send', { version: 'v3.1' })
@@ -1548,7 +1491,7 @@ export class MailSerivce {
         return false;
       }
 
-      // Format date and time from reservation
+      // Format date and time from reservation (Vienna timezone)
       const startDate = new Date(reservation.startDateTime);
       if (isNaN(startDate.getTime())) {
         this.log.error('Invalid startDateTime', {
@@ -1558,15 +1501,8 @@ export class MailSerivce {
         return false;
       }
 
-      const bookingTime = startDate.toLocaleTimeString('de-DE', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-      const bookingDate = startDate.toLocaleDateString('de-DE', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-      });
+      const bookingTime = formatForVienna(startDate, 'HH:mm');
+      const bookingDate = formatForVienna(startDate, 'ddd, DD. MMM');
 
       // Format total duration
       const hours = Math.floor(reservation.totalDuration / 60);
@@ -1657,17 +1593,11 @@ export class MailSerivce {
         },
       });
 
-      // Format subject for CANCELLATION: Reservierung storniert {Datum}, {Uhrzeit} – {Kunde} – {Service kurz} – {Mitarbeiter} – {Preis}
-      const formattedDate = startDate.toLocaleDateString('de-DE', {
-        day: '2-digit',
-        month: '2-digit',
-      });
-      const formattedTime = startDate.toLocaleTimeString('de-DE', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+      // Format subject for CANCELLATION: STORNIERT {Datum}, {Uhrzeit} – {Kunde} – {Service kurz} – {Mitarbeiter} – {Preis}
+      const formattedDate = formatForVienna(startDate, 'DD.MM');
+      const formattedTime = formatForVienna(startDate, 'HH:mm');
       const formattedPrice = `${reservation.totalPrice} €`;
-      const uniqueSubject = `Reservierung storniert ${formattedDate}, ${formattedTime} – ${customerName} – ${firstServiceName} – ${employeeName} – ${formattedPrice}`;
+      const uniqueSubject = `STORNIERT ${formattedDate}, ${formattedTime} – ${customerName} – ${firstServiceName} – ${employeeName} – ${formattedPrice}`;
 
       const resp = await this.mailjet
         .post('send', { version: 'v3.1' })
