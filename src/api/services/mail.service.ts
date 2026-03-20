@@ -9,13 +9,29 @@ import { User } from 'api/models/user.model';
 import { env } from 'env';
 import { Logger } from 'utils/logger';
 import { readFile } from 'utils/readFile';
-import { formatInTimezone } from 'utils/timezone';
+import {
+  formatReservationDateTime,
+  normalizeReservationDateTime,
+  reservationDateTimeChanged,
+} from 'utils/reservation-date-time';
 
 const VIENNA_TZ = env.timezone.default;
+const GERMAN_LOCALE = 'de';
 
 /** Format date/time in Vienna timezone for email display */
-function formatForVienna(date: Date, format: string): string {
-  return formatInTimezone(date, format, VIENNA_TZ);
+function formatForVienna(date: Date | string, format: string): string {
+  return formatReservationDateTime(date, format, VIENNA_TZ, GERMAN_LOCALE);
+}
+
+function normalizeForVienna(date: Date | string): Date {
+  return normalizeReservationDateTime(date, VIENNA_TZ);
+}
+
+function reservationTimeChanged(
+  previous: Date | string | undefined,
+  current: Date | string | undefined,
+): boolean {
+  return reservationDateTimeChanged(previous, current, VIENNA_TZ);
 }
 
 @Service()
@@ -161,7 +177,7 @@ export class MailSerivce {
         startDateTime: reservation.startDateTime,
       });
 
-      const startDate = new Date(reservation.startDateTime);
+      const startDate = normalizeForVienna(reservation.startDateTime);
       if (isNaN(startDate.getTime())) {
         this.log.error('Invalid startDateTime', {
           reservationId: reservation._id,
@@ -466,7 +482,7 @@ export class MailSerivce {
         startDateTime: reservation.startDateTime,
       });
 
-      const startDate = new Date(reservation.startDateTime);
+      const startDate = normalizeForVienna(reservation.startDateTime);
       if (isNaN(startDate.getTime())) {
         this.log.error('Invalid startDateTime', {
           reservationId: reservation._id,
@@ -749,7 +765,7 @@ export class MailSerivce {
         startDateTime: reservation.startDateTime,
       });
 
-      const startDate = new Date(reservation.startDateTime);
+      const startDate = normalizeForVienna(reservation.startDateTime);
       if (isNaN(startDate.getTime())) {
         this.log.error('Invalid startDateTime', {
           reservationId: reservation._id,
@@ -833,10 +849,12 @@ export class MailSerivce {
 
       if (
         oldReservation?.startDateTime &&
-        new Date(oldReservation.startDateTime).getTime() !==
-          new Date(reservation.startDateTime).getTime()
+        reservationTimeChanged(
+          oldReservation.startDateTime,
+          reservation.startDateTime,
+        )
       ) {
-        const prevStartDate = new Date(oldReservation.startDateTime);
+        const prevStartDate = normalizeForVienna(oldReservation.startDateTime);
         previousBookingTime = formatForVienna(prevStartDate, 'HH:mm');
         previousBookingDate = formatForVienna(prevStartDate, 'ddd, DD. MMM');
         const prevHours = Math.floor((oldReservation.totalDuration || 0) / 60);
@@ -1010,7 +1028,7 @@ export class MailSerivce {
         startDateTime: reservation.startDateTime,
       });
 
-      const startDate = new Date(reservation.startDateTime);
+      const startDate = normalizeForVienna(reservation.startDateTime);
       if (isNaN(startDate.getTime())) {
         this.log.error('Invalid startDateTime', {
           reservationId: reservation._id,
@@ -1245,7 +1263,7 @@ export class MailSerivce {
       }
 
       // Format date and time from reservation (Vienna timezone)
-      const startDate = new Date(reservation.startDateTime);
+      const startDate = normalizeForVienna(reservation.startDateTime);
       if (isNaN(startDate.getTime())) {
         this.log.error('Invalid startDateTime', {
           reservationId: reservation._id,
@@ -1332,10 +1350,12 @@ export class MailSerivce {
       let previousTotalDuration: string | undefined;
       if (
         oldReservation?.startDateTime &&
-        new Date(oldReservation.startDateTime).getTime() !==
-          new Date(reservation.startDateTime).getTime()
+        reservationTimeChanged(
+          oldReservation.startDateTime,
+          reservation.startDateTime,
+        )
       ) {
-        const prevStartDate = new Date(oldReservation.startDateTime);
+        const prevStartDate = normalizeForVienna(oldReservation.startDateTime);
         previousBookingTime = formatForVienna(prevStartDate, 'HH:mm');
         previousBookingDate = formatForVienna(prevStartDate, 'ddd, DD. MMM');
         const prevHours = Math.floor((oldReservation.totalDuration || 0) / 60);
@@ -1492,7 +1512,7 @@ export class MailSerivce {
       }
 
       // Format date and time from reservation (Vienna timezone)
-      const startDate = new Date(reservation.startDateTime);
+      const startDate = normalizeForVienna(reservation.startDateTime);
       if (isNaN(startDate.getTime())) {
         this.log.error('Invalid startDateTime', {
           reservationId: reservation._id,

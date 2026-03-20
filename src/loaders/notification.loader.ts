@@ -39,7 +39,7 @@ export const notificationLoader: MicroframeworkLoader = () => {
 
         // Get full reservation data for email (needed for template rendering)
         // This is used by both customer and employee email notifications
-        const fullReservation = await reservationService.findOneWithPopulate(
+        const fullReservation = await reservationService.findOneWithPopulateRaw(
           data.reservation._id,
         );
 
@@ -229,7 +229,7 @@ export const notificationLoader: MicroframeworkLoader = () => {
         });
 
         // Get full reservation data for email (needed for template rendering)
-        const fullReservation = await reservationService.findOneWithPopulate(
+        const fullReservation = await reservationService.findOneWithPopulateRaw(
           data.reservation._id,
         );
 
@@ -368,7 +368,7 @@ export const notificationLoader: MicroframeworkLoader = () => {
         });
 
         // Get full reservation data for email (needed for template rendering)
-        const fullReservation = await reservationService.findOneWithPopulate(
+        const fullReservation = await reservationService.findOneWithPopulateRaw(
           data.reservation._id,
         );
 

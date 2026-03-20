@@ -206,6 +206,61 @@ export class ReservationService extends CRUD<Reservation> {
   }
 
   /**
+   * Apply common populate configuration for reservation queries.
+   */
+  private applyReservationPopulate(query: any) {
+    return query
+      .populate({
+        path: 'services.service',
+        populate: {
+          path: 'category',
+          populate: {
+            path: 'type',
+          },
+        },
+      })
+      .populate('user')
+      .populate('employee');
+  }
+
+  /**
+   * Stringify nested Mongo IDs while leaving date values untouched.
+   */
+  private mapPopulatedReservationIds(reservation: any): any {
+    return {
+      ...reservation,
+      _id: reservation._id?.toString(),
+      services: (reservation.services as any[])?.map((serviceItem: any) => ({
+        ...serviceItem,
+        service: serviceItem.service
+          ? {
+              ...serviceItem.service,
+              _id: serviceItem.service._id?.toString(),
+              category: serviceItem.service.category
+                ? {
+                    ...serviceItem.service.category,
+                    _id: serviceItem.service.category._id?.toString(),
+                  }
+                : serviceItem.service.category,
+            }
+          : serviceItem.service,
+      })),
+      employee: reservation.employee
+        ? {
+            ...(reservation.employee as any),
+            _id: (reservation.employee as any)._id?.toString(),
+          }
+        : reservation.employee,
+      user: reservation.user
+        ? {
+            ...(reservation.user as any),
+            _id: (reservation.user as any)._id?.toString(),
+          }
+        : reservation.user,
+    };
+  }
+
+  /**
    * Proverava da li se rezervacija preklapa sa BookedTime zapisima
    */
   private async checkBookedTimeConflicts(
@@ -1030,20 +1085,10 @@ export class ReservationService extends CRUD<Reservation> {
   /**
    * Find single reservation with proper populate and ID transformation
    */
-  async findOneWithPopulate(id: Ref<Reservation>) {
-    const reservation = await this.model
-      .findById(id)
-      .populate({
-        path: 'services.service',
-        populate: {
-          path: 'category',
-          populate: {
-            path: 'type',
-          },
-        },
-      })
-      .populate('user')
-      .populate('employee')
+  async findOneWithPopulateRaw(id: Ref<Reservation>) {
+    const reservation = await this.applyReservationPopulate(
+      this.model.findById(id),
+    )
       .lean()
       .exec();
 
@@ -1051,40 +1096,12 @@ export class ReservationService extends CRUD<Reservation> {
       throw new Error('Reservation not found');
     }
 
-    // Manually ensure all _id fields are strings and transform services
-    const result = {
-      ...reservation,
-      _id: reservation._id?.toString(),
-      services: (reservation.services as any[])?.map((serviceItem: any) => ({
-        ...serviceItem,
-        service: serviceItem.service
-          ? {
-              ...serviceItem.service,
-              _id: serviceItem.service._id?.toString(),
-              category: serviceItem.service.category
-                ? {
-                    ...serviceItem.service.category,
-                    _id: serviceItem.service.category._id?.toString(),
-                  }
-                : serviceItem.service.category,
-            }
-          : serviceItem.service,
-      })),
-      employee: reservation.employee
-        ? {
-            ...(reservation.employee as any),
-            _id: (reservation.employee as any)._id?.toString(),
-          }
-        : reservation.employee,
-      user: reservation.user
-        ? {
-            ...(reservation.user as any),
-            _id: (reservation.user as any)._id?.toString(),
-          }
-        : reservation.user,
-    };
+    return this.mapPopulatedReservationIds(reservation);
+  }
 
-    return this.transformReservationDates(result);
+  async findOneWithPopulate(id: Ref<Reservation>) {
+    const reservation = await this.findOneWithPopulateRaw(id);
+    return this.transformReservationDates(reservation);
   }
 
   /**
