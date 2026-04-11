@@ -36,14 +36,18 @@ export class NotificationController {
   public async getNotifications(
     @CurrentUser() user: User,
     @QueryParam('onlyUnread') onlyUnread?: string,
+    @QueryParam('page') page = 1,
+    @QueryParam('limit') limit = 15,
   ) {
     const onlyUnreadBool = onlyUnread === 'true' || onlyUnread === '1';
-    const notifications = await this.notificationService.getUserNotifications(
+    const { data, meta } = await this.notificationService.getUserNotifications(
       user._id,
       onlyUnreadBool,
+      page,
+      limit,
     );
 
-    return { data: notifications };
+    return { data, meta };
   }
 
   /**

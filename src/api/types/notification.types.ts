@@ -8,11 +8,13 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  ValidateNested,
 } from 'class-validator';
 
 import { NotificationTypeValue } from 'api/models/notification.model';
 import { Reservation } from 'api/models/reservation.modal';
 import { User } from 'api/models/user.model';
+import { FilterMeta } from 'api/types/filter.types';
 
 /**
  * Event data emitted by ReservationService
@@ -121,6 +123,11 @@ export class FilterNotificationListResponse {
   @Expose()
   @IsArray()
   public data: any[];
+
+  @Expose()
+  @ValidateNested()
+  @Type(() => FilterMeta)
+  public meta: FilterMeta;
 }
 
 /**

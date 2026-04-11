@@ -5,6 +5,7 @@ import { Inject, Service } from 'typedi';
 import { Notification } from 'api/models/notification.model';
 import { Reservation } from 'api/models/reservation.modal';
 import { Roles, User } from 'api/models/user.model';
+import { FilterMeta } from 'api/types/filter.types';
 import {
   CreateNotificationParams,
   ReservationEventData,
@@ -28,6 +29,47 @@ export class NotificationService extends CRUD<Notification> {
       searchFields: ['title', 'message'],
     });
     this.log = new Logger(__filename);
+  }
+
+  private serializeNotification(notification: any) {
+    return {
+      ...notification,
+      _id: notification._id?.toString(),
+      recipient: notification.recipient?.toString(),
+      reservation: notification.reservation
+        ? {
+            ...(notification.reservation as any),
+            _id: (notification.reservation as any)._id?.toString(),
+            employee: (notification.reservation as any).employee
+              ? {
+                  ...(notification.reservation as any).employee,
+                  _id: (
+                    notification.reservation as any
+                  ).employee._id?.toString(),
+                }
+              : null,
+            services: (notification.reservation as any).services
+              ? (notification.reservation as any).services.map(
+                  (serviceItem: any) => ({
+                    ...serviceItem,
+                    service: serviceItem.service
+                      ? {
+                          ...serviceItem.service,
+                          _id: serviceItem.service._id?.toString(),
+                        }
+                      : null,
+                  }),
+                )
+              : [],
+            user: (notification.reservation as any).user
+              ? {
+                  ...(notification.reservation as any).user,
+                  _id: (notification.reservation as any).user._id?.toString(),
+                }
+              : null,
+          }
+        : null,
+    };
   }
 
   /**
@@ -357,11 +399,16 @@ export class NotificationService extends CRUD<Notification> {
   async getUserNotifications(
     userId: Ref<User>,
     onlyUnread = false,
-  ): Promise<any[]> {
+    page = 1,
+    limit = 15,
+  ): Promise<{ data: any[]; meta: FilterMeta }> {
     const filter: any = { recipient: userId };
     if (onlyUnread) {
       filter.read = false;
     }
+
+    const normalizedPage = Math.max(1, Number(page) || 1);
+    const normalizedLimit = Math.min(50, Math.max(1, Number(limit) || 15));
 
     const notifications = await this.model
       .find(filter)
@@ -374,49 +421,27 @@ export class NotificationService extends CRUD<Notification> {
         ],
       })
       .sort({ createdAt: -1 })
-      .limit(50)
+      .skip((normalizedPage - 1) * normalizedLimit)
+      .limit(normalizedLimit)
       .lean()
       .exec();
 
-    // Transform _id fields to strings
-    return notifications.map((notification) => ({
-      ...notification,
-      _id: notification._id?.toString(),
-      recipient: notification.recipient?.toString(),
-      reservation: notification.reservation
-        ? {
-            ...(notification.reservation as any),
-            _id: (notification.reservation as any)._id?.toString(),
-            employee: (notification.reservation as any).employee
-              ? {
-                  ...(notification.reservation as any).employee,
-                  _id: (
-                    notification.reservation as any
-                  ).employee._id?.toString(),
-                }
-              : null,
-            services: (notification.reservation as any).services
-              ? (notification.reservation as any).services.map(
-                  (serviceItem: any) => ({
-                    ...serviceItem,
-                    service: serviceItem.service
-                      ? {
-                          ...serviceItem.service,
-                          _id: serviceItem.service._id?.toString(),
-                        }
-                      : null,
-                  }),
-                )
-              : [],
-            user: (notification.reservation as any).user
-              ? {
-                  ...(notification.reservation as any).user,
-                  _id: (notification.reservation as any).user._id?.toString(),
-                }
-              : null,
-          }
-        : null,
-    }));
+    const totalResults = await this.model.countDocuments(filter).exec();
+    const meta: FilterMeta = {
+      pagination: {
+        currentPage: normalizedPage,
+        pageSize: normalizedLimit,
+        totalPages: Math.ceil(totalResults / normalizedLimit),
+        totalResults,
+      },
+    };
+
+    return {
+      data: notifications.map((notification) =>
+        this.serializeNotification(notification),
+      ),
+      meta,
+    };
   }
 
   /**
