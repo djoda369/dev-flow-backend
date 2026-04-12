@@ -34,6 +34,39 @@ function reservationTimeChanged(
   return reservationDateTimeChanged(previous, current, VIENNA_TZ);
 }
 
+type ReservationAlertSubjectPrefix = 'Neu' | 'AKTUALISIERT' | 'STORNIERT';
+
+function subjectCustomerFirstName(fullName: string): string {
+  const t = fullName.trim();
+  if (!t) return 'Unbekannt';
+  const first = t.split(/\s+/)[0];
+  return first || 'Unbekannt';
+}
+
+function subjectServiceLabelFromReservation(reservation: any): string {
+  const firstItem = (reservation.services || [])[0];
+  const baseName = firstItem?.service?.name || 'Service';
+  const variant = firstItem?.variantTitle;
+  return variant ? `${variant} – ${baseName}` : baseName;
+}
+
+function buildReservationAlertSubject(
+  prefix: ReservationAlertSubjectPrefix,
+  startDate: Date,
+  reservation: any,
+  customerName: string,
+  employeeName: string,
+): string {
+  const formattedDate = formatForVienna(startDate, 'DD.MM');
+  const formattedTime = formatForVienna(startDate, 'HH:mm');
+  const pricePart = `${reservation.totalPrice}€`;
+  return `${prefix} ${formattedDate} ${formattedTime} | ${subjectCustomerFirstName(
+    customerName,
+  )} | ${subjectServiceLabelFromReservation(
+    reservation,
+  )} | ${employeeName} | ${pricePart}`;
+}
+
 @Service()
 export class MailSerivce {
   mailjet: any;
@@ -596,10 +629,6 @@ export class MailSerivce {
         templatePath,
       });
 
-      // Get first service name for subject (short version)
-      const firstServiceName =
-        services && services.length > 0 ? services[0].name : 'Service';
-
       const html = await readFile({
         path: templatePath,
         context: {
@@ -620,19 +649,21 @@ export class MailSerivce {
         htmlLength: html?.length || 0,
       });
 
+      const uniqueSubject = buildReservationAlertSubject(
+        'Neu',
+        startDate,
+        reservation,
+        customerName,
+        employeeName,
+      );
+
       // Send email via Mailjet
       this.log.info('Sending email via Mailjet', {
         reservationId: reservation._id,
         recipientEmail: email,
         fromEmail: 'noreply@backstagefriseur.at',
-        subject: 'Neu - Backstage Friseur',
+        subject: uniqueSubject,
       });
-
-      // Format subject: Neu {Datum}, {Uhrzeit} – {Kunde} – {Service kurz} – {Mitarbeiter} – {Preis}
-      const formattedDate = formatForVienna(startDate, 'DD.MM');
-      const formattedTime = formatForVienna(startDate, 'HH:mm');
-      const formattedPrice = `${reservation.totalPrice} €`;
-      const uniqueSubject = `Neu ${formattedDate}, ${formattedTime} – ${customerName} – ${firstServiceName} – ${employeeName} – ${formattedPrice}`;
 
       const resp = await this.mailjet
         .post('send', { version: 'v3.1' })
@@ -1340,10 +1371,6 @@ export class MailSerivce {
         };
       });
 
-      // Get first service name for subject (short version)
-      const firstServiceName =
-        services && services.length > 0 ? services[0].name : 'Service';
-
       // Format previous time if reservation time changed
       let previousBookingTime: string | undefined;
       let previousBookingDate: string | undefined;
@@ -1392,11 +1419,13 @@ export class MailSerivce {
         },
       });
 
-      // Format subject for UPDATE: AKTUALISIERT {Datum}, {Uhrzeit} – {Kunde} – {Service kurz} – {Mitarbeiter} – {Preis}
-      const formattedDate = formatForVienna(startDate, 'DD.MM');
-      const formattedTime = formatForVienna(startDate, 'HH:mm');
-      const formattedPrice = `${reservation.totalPrice} €`;
-      const uniqueSubject = `AKTUALISIERT ${formattedDate}, ${formattedTime} – ${customerName} – ${firstServiceName} – ${employeeName} – ${formattedPrice}`;
+      const uniqueSubject = buildReservationAlertSubject(
+        'AKTUALISIERT',
+        startDate,
+        reservation,
+        customerName,
+        employeeName,
+      );
 
       const resp = await this.mailjet
         .post('send', { version: 'v3.1' })
@@ -1589,10 +1618,6 @@ export class MailSerivce {
         };
       });
 
-      // Get first service name for subject (short version)
-      const firstServiceName =
-        services && services.length > 0 ? services[0].name : 'Service';
-
       // Render email template
       const templatePath = this.getTemplatePath(
         'admin-reservation-cancellation-notification.jade',
@@ -1613,11 +1638,13 @@ export class MailSerivce {
         },
       });
 
-      // Format subject for CANCELLATION: STORNIERT {Datum}, {Uhrzeit} – {Kunde} – {Service kurz} – {Mitarbeiter} – {Preis}
-      const formattedDate = formatForVienna(startDate, 'DD.MM');
-      const formattedTime = formatForVienna(startDate, 'HH:mm');
-      const formattedPrice = `${reservation.totalPrice} €`;
-      const uniqueSubject = `STORNIERT ${formattedDate}, ${formattedTime} – ${customerName} – ${firstServiceName} – ${employeeName} – ${formattedPrice}`;
+      const uniqueSubject = buildReservationAlertSubject(
+        'STORNIERT',
+        startDate,
+        reservation,
+        customerName,
+        employeeName,
+      );
 
       const resp = await this.mailjet
         .post('send', { version: 'v3.1' })

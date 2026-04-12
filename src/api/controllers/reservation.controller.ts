@@ -1,6 +1,7 @@
 import { Ref } from '@typegoose/typegoose';
 import { plainToInstance } from 'class-transformer';
 import {
+  Authorized,
   Body,
   Delete,
   Get,
@@ -8,11 +9,13 @@ import {
   Param,
   Post,
   Put,
+  QueryParam,
   QueryParams,
 } from 'routing-controllers';
 import { OpenAPI, ResponseSchema } from 'routing-controllers-openapi';
 
 import { Reservation } from 'api/models/reservation.modal';
+import { Roles } from 'api/models/user.model';
 import { ReservationService } from 'api/services/reservation.service';
 import { FilterQueryParams } from 'api/types/filter.types';
 import {
@@ -45,6 +48,7 @@ export class ReservationController {
         startDateTime: body.startDateTime,
         user: body.user,
         userInfo: body.userInfo,
+        notes: body.notes,
       });
 
     const reservationId = reservation._id;
@@ -118,6 +122,7 @@ export class ReservationController {
       user: body.user,
       userInfo: body.userInfo,
       status: body.status,
+      notes: body.notes,
     });
 
     return {
@@ -154,6 +159,18 @@ export class ReservationController {
    * Helper function to parse service IDs with variants
    * Format: serviceId1_serviceId2~variant=VariantName_serviceId3
    */
+  /** Query params often arrive as strings (e.g. extendedEvening=true). */
+  private truthyQueryFlag(value: unknown): boolean {
+    if (value === true) {
+      return true;
+    }
+    if (typeof value === 'string') {
+      const v = value.toLowerCase().trim();
+      return v === 'true' || v === '1' || v === 'yes';
+    }
+    return false;
+  }
+
   private parseServicesFromUrl(
     serviceId: string,
   ): Array<{ serviceId: string; variantTitle?: string }> {
@@ -312,6 +329,77 @@ export class ReservationController {
       services,
       date,
       reservationId as any,
+    );
+    return { data: timeSlots };
+  }
+
+  /**
+   * Staff: available time slots without rejecting when service would end after closing (dashboard / admin).
+   */
+  @OpenAPI({
+    summary:
+      'Staff — available time slots (service may extend past closing; conflicts still enforced)',
+    security: [{ bearerAuth: [] }],
+  })
+  @Authorized([Roles.ADMIN, Roles.EMPLOYEE])
+  @Get('/staff/available-slots/:employeeId/:serviceId/:date')
+  public async getStaffAvailableTimeSlots(
+    @Param('employeeId') employeeId: string,
+    @Param('serviceId') serviceId: string,
+    @Param('date') date: string,
+    @QueryParam('extendedEvening') extendedEvening?: boolean,
+  ) {
+    const services = this.parseServicesFromUrl(serviceId);
+    const useExtended = this.truthyQueryFlag(extendedEvening);
+
+    const timeSlots = await this.reservationService.getAvailableTimeSlots(
+      employeeId as any,
+      services,
+      date,
+      undefined,
+      {
+        allowEndAfterClosing: true,
+        ...(useExtended
+          ? { slotGridEndHour: 24, relaxedEveningScheduling: true }
+          : {}),
+      },
+    );
+    return { data: timeSlots };
+  }
+
+  /**
+   * Staff: available time slots for edit without end-vs-closing restriction.
+   */
+  @OpenAPI({
+    summary:
+      'Staff — available slots for editing reservation (excludes current; may extend past closing)',
+    security: [{ bearerAuth: [] }],
+  })
+  @Authorized([Roles.ADMIN, Roles.EMPLOYEE])
+  @Get(
+    '/staff/available-slots-for-edit/:employeeId/:serviceId/:date/:reservationId',
+  )
+  public async getStaffAvailableTimeSlotsForEdit(
+    @Param('employeeId') employeeId: string,
+    @Param('serviceId') serviceId: string,
+    @Param('date') date: string,
+    @Param('reservationId') reservationId: string,
+    @QueryParam('extendedEvening') extendedEvening?: boolean,
+  ) {
+    const services = this.parseServicesFromUrl(serviceId);
+    const useExtended = this.truthyQueryFlag(extendedEvening);
+
+    const timeSlots = await this.reservationService.getAvailableTimeSlots(
+      employeeId as any,
+      services,
+      date,
+      reservationId as any,
+      {
+        allowEndAfterClosing: true,
+        ...(useExtended
+          ? { slotGridEndHour: 24, relaxedEveningScheduling: true }
+          : {}),
+      },
     );
     return { data: timeSlots };
   }

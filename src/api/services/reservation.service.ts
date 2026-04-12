@@ -515,12 +515,20 @@ export class ReservationService extends CRUD<Reservation> {
 
   /**
    * Get available time slots for a specific employee and date
+   * @param options.allowEndAfterClosing - When true (staff scheduling), do not reject slots where the service would end after salon/employee closing; conflicts still apply.
+   * @param options.slotGridEndHour - Exclusive end hour for the slot grid (default 20 → 8:00–19:45). Use 24 for 8:00–23:45 (midnight).
+   * @param options.relaxedEveningScheduling - Staff extended evening: allow slot *starts* at/after official closing (still blocks before opening; conflicts unchanged).
    */
   async getAvailableTimeSlots(
     employeeId: Ref<User>,
     serviceInputs: Array<{ serviceId: string; variantTitle?: string }>,
     date: string, // Format: "YYYY-MM-DD"
     excludeReservationId?: Ref<Reservation>, // Optional: exclude this reservation from conflict check
+    options?: {
+      allowEndAfterClosing?: boolean;
+      slotGridEndHour?: number;
+      relaxedEveningScheduling?: boolean;
+    },
   ): Promise<AvailableTimeSlot[]> {
     // Calculate total duration for all services
     const totalServiceDuration =
@@ -613,10 +621,11 @@ export class ReservationService extends CRUD<Reservation> {
       .format('YYYY-MM-DD');
     const isToday = date === currentDate;
 
-    // Generate time slots (every 15 minutes from 8:00 to 20:00)
+    // Generate time slots (every 15 minutes; default 8:00–19:45; staff may extend to 23:45)
     const timeSlots: AvailableTimeSlot[] = [];
     const startHour = 8;
-    const endHour = 20;
+    const rawEnd = options?.slotGridEndHour ?? 20;
+    const endHour = Math.min(24, Math.max(9, rawEnd));
 
     for (let hour = startHour; hour < endHour; hour++) {
       for (let minute = 0; minute < 60; minute += 15) {
@@ -669,12 +678,16 @@ export class ReservationService extends CRUD<Reservation> {
             reason = 'Salon is closed on this day';
           } else if (salonDayHours.openMinutes && salonDayHours.closeMinutes) {
             const currentMinutes = hour * 60 + minute;
-            if (
-              currentMinutes < salonDayHours.openMinutes ||
-              currentMinutes >= salonDayHours.closeMinutes
-            ) {
-              available = false;
-              reason = 'Outside salon working hours';
+            const beforeOpen = currentMinutes < salonDayHours.openMinutes;
+            const atOrAfterSalonClose =
+              currentMinutes >= salonDayHours.closeMinutes;
+            if (beforeOpen || atOrAfterSalonClose) {
+              const eveningStaffStartOk =
+                options?.relaxedEveningScheduling && atOrAfterSalonClose;
+              if (!eveningStaffStartOk) {
+                available = false;
+                reason = 'Outside salon working hours';
+              }
             }
           }
         }
@@ -691,12 +704,16 @@ export class ReservationService extends CRUD<Reservation> {
           ) {
             // Use custom hours from exception
             const currentMinutes = hour * 60 + minute;
-            if (
-              currentMinutes < employeeException.startMinutes ||
-              currentMinutes >= employeeException.endMinutes
-            ) {
-              available = false;
-              reason = 'Outside employee working hours (exception day)';
+            const beforeEmp = currentMinutes < employeeException.startMinutes;
+            const atOrAfterEmpClose =
+              currentMinutes >= employeeException.endMinutes;
+            if (beforeEmp || atOrAfterEmpClose) {
+              const eveningOk =
+                options?.relaxedEveningScheduling && atOrAfterEmpClose;
+              if (!eveningOk) {
+                available = false;
+                reason = 'Outside employee working hours (exception day)';
+              }
             }
           }
         }
@@ -722,12 +739,16 @@ export class ReservationService extends CRUD<Reservation> {
             employeeDayHours.endMinutes
           ) {
             const currentMinutes = hour * 60 + minute;
-            if (
-              currentMinutes < employeeDayHours.startMinutes ||
-              currentMinutes >= employeeDayHours.endMinutes
-            ) {
-              available = false;
-              reason = 'Outside employee working hours';
+            const beforeEmp = currentMinutes < employeeDayHours.startMinutes;
+            const atOrAfterEmpClose =
+              currentMinutes >= employeeDayHours.endMinutes;
+            if (beforeEmp || atOrAfterEmpClose) {
+              const eveningOk =
+                options?.relaxedEveningScheduling && atOrAfterEmpClose;
+              if (!eveningOk) {
+                available = false;
+                reason = 'Outside employee working hours';
+              }
             }
           }
         }
@@ -780,8 +801,8 @@ export class ReservationService extends CRUD<Reservation> {
           }
         }
 
-        // Additional check: ensure the service can finish within working hours
-        if (available) {
+        // Additional check: ensure the service can finish within working hours (public booking only)
+        if (available && !options?.allowEndAfterClosing) {
           // Check if service would end after salon closing time
           const salonDayHours = salonWorkingHours.week.find(
             (day) => day.day === dayName,
@@ -831,8 +852,9 @@ export class ReservationService extends CRUD<Reservation> {
     startDateTime: Date | string;
     user?: Ref<User>;
     userInfo?: any;
+    notes?: string;
   }) {
-    const { services: serviceInputs, employee, user, userInfo } = data;
+    const { services: serviceInputs, employee, user, userInfo, notes } = data;
 
     this.log.info('reservation:create:startDateTimeInput', {
       raw: data.startDateTime,
@@ -935,6 +957,7 @@ export class ReservationService extends CRUD<Reservation> {
       totalPrice,
       totalDuration,
       status: 'confirmed' as const,
+      ...(notes !== undefined ? { notes } : {}),
     };
 
     const createdReservation = await this.create(reservationData);
@@ -955,9 +978,17 @@ export class ReservationService extends CRUD<Reservation> {
       user?: Ref<User>;
       userInfo?: any;
       status?: string;
+      notes?: string;
     },
   ) {
-    const { services: serviceInputs, employee, user, userInfo, status } = data;
+    const {
+      services: serviceInputs,
+      employee,
+      user,
+      userInfo,
+      status,
+      notes,
+    } = data;
 
     if (data.startDateTime !== undefined) {
       this.log.info('reservation:update:startDateTimeInput', {
@@ -1037,6 +1068,7 @@ export class ReservationService extends CRUD<Reservation> {
     if (user !== undefined) updateData.user = user;
     if (userInfo !== undefined) updateData.userInfo = userInfo;
     if (status !== undefined) updateData.status = status;
+    if (notes !== undefined) updateData.notes = notes;
 
     // If startDateTime is provided, calculate endDateTime
     if (startDateTime) {
