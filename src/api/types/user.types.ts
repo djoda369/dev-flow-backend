@@ -53,28 +53,6 @@ export class PutMeBody extends PickType(User, [
   protected _: null;
 }
 
-export class UpdateUserPublicBody {
-  @Expose()
-  @IsOptional()
-  @IsString()
-  public name?: string;
-
-  @Expose()
-  @IsOptional()
-  @IsString()
-  public email?: string;
-
-  @Expose()
-  @IsOptional()
-  @IsString()
-  public profileImage?: string;
-
-  @Expose()
-  @IsOptional()
-  @IsString()
-  public phone?: string;
-}
-
 export class PostForgotPassword {
   @IsString()
   public email: string;

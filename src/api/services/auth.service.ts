@@ -1,6 +1,8 @@
 import { Request } from 'express';
-import jwt from 'jsonwebtoken';
+import jwt, { JwtPayload } from 'jsonwebtoken';
 import { Service } from 'typedi';
+
+import { env } from 'env';
 
 @Service()
 export class AuthService {
@@ -11,11 +13,15 @@ export class AuthService {
     const authorization = req.header('authorization');
     if (authorization && authorization.split(' ')[0] === 'Bearer') {
       const token = authorization.split(' ')[1];
-      const decoded: any = jwt.decode(token);
+      try {
+        const decoded = jwt.verify(token, env.app.decodeKey) as JwtPayload & {
+          id?: string;
+        };
 
-      const { id } = decoded as { id: string };
-
-      return { id };
+        return { id: decoded.id ?? null };
+      } catch {
+        return { id: null };
+      }
     }
 
     return {

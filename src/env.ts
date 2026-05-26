@@ -46,9 +46,6 @@ export const env = {
       controllers: getOsPaths('CONTROLLERS'),
       middlewares: getOsPaths('MIDDLEWARES'),
       interceptors: getOsPaths('INTERCEPTORS'),
-      crons: getOsPaths('CRONS'),
-      subscribers: getOsPaths('SUBSCRIBERS'),
-      resolvers: getOsPaths('RESOLVERS'),
     },
   },
   log: {
@@ -75,8 +72,13 @@ export const env = {
   mailjet: {
     apiKey: getOsEnv('MAILJET_API_KEY'),
     apiSecret: getOsEnv('MAILJET_SECERT'),
-  },
-  timezone: {
-    default: getOsEnvOptional('APP_TIMEZONE') || 'Europe/Vienna',
+    fromEmail: getOsEnvOptional('MAIL_FROM_EMAIL') || 'noreply@example.com',
+    fromName: getOsEnvOptional('MAIL_FROM_NAME') || envFriendlyAppName(),
+    replyToEmail: getOsEnvOptional('MAIL_REPLY_TO_EMAIL'),
+    replyToName: getOsEnvOptional('MAIL_REPLY_TO_NAME') || 'Support',
   },
 };
+
+function envFriendlyAppName() {
+  return process.env.APP_NAME || 'Template App';
+}

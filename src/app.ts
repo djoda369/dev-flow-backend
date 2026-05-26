@@ -1,13 +1,11 @@
 import 'reflect-metadata';
 import { bootstrapMicroframework } from 'microframework-w3tec';
 
-import { eventDispatchLoader } from 'loaders/event-dispatch.loader';
 import { expressLoader } from 'loaders/express.loader';
 import { homeLoader } from 'loaders/home.loader';
 import { iocLoader } from 'loaders/ioc.loader';
 import { mongooseLoader } from 'loaders/mongoose.loader';
 import { monitorLoader } from 'loaders/monitor.loader';
-import { notificationLoader } from 'loaders/notification.loader';
 import { publicLoader } from 'loaders/public.loader';
 import { swaggerLoader } from 'loaders/swagger.loader';
 import { winstonLoader } from 'loaders/winston.loader';
@@ -23,12 +21,8 @@ bootstrapMicroframework({
   loaders: [
     winstonLoader,
     iocLoader,
-    eventDispatchLoader,
     mongooseLoader,
-    notificationLoader, // Initialize notification event listeners
-    // socketLoader,
     expressLoader,
-    // cronLoader,
     swaggerLoader,
     monitorLoader,
     homeLoader,
